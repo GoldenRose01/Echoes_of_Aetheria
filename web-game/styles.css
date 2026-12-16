@@ -497,6 +497,10 @@ dialog form {
   box-shadow: 0 0 14px rgba(0,0,0,.28);
 }
 
+.corner-badge {
+  font-variant-numeric: tabular-nums;
+}
+
 .corner-badge b {
   color: rgba(255,255,255,.72);
   font-size: 10px;
@@ -593,7 +597,9 @@ dialog form {
   display: grid;
   gap: 6px;
   align-content: start;
-  min-height: 118px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 8px;
   border: 1px solid rgba(255,255,255,.08);
   border-radius: 7px;

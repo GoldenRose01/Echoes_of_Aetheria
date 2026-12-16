@@ -1,61 +1,21 @@
-"use strict";
+// Runtime di gioco: stato, turni, esecuzione delle regole, bot, consiglio e rendering.
+// Le costanti di regola vivono in ./rules/ e i contenuti delle carte in ./data.js.
+import { NODES, CATALYSTS, DISTORTIONS, ELEMENTS, cssByElement } from "./data.js";
+import {
+  nodeTotals as sumByElement,
+  isNodeComplete as meetsRequirements,
+  completionRatio as progressOf,
+  majorityScores,
+  currentContributionValue as valueOf
+} from "./rules/scoring-rules.js";
+import { TURN_RULES, victoryTargetForPlayerCount, shouldBlockFirstDraw, shouldHidePhysicalHand } from "./rules/turn-rules.js";
+import { distortionPriority } from "./rules/distortion-rules.js";
+import { BOT_DIFFICULTIES, scoreCatalystForBot } from "./rules/bot-rules.js";
+import { $, randomItem, shuffle } from "./utils.js";
 
-const NODES = [
-  { id: "N01", name: "Nodo del Fuoco Ancestrale", element: "Fuoco/Terra", requirements: { Fuoco: 4, Terra: 2 }, flavour: "La montagna ricorda ogni scintilla." },
-  { id: "N02", name: "Nodo delle Maree Sospese", element: "Acqua/Vento", requirements: { Acqua: 4, Vento: 2 }, flavour: "Un oceano immobile attende il primo respiro." },
-  { id: "N03", name: "Nodo del Bosco Magnetico", element: "Terra/Vento", requirements: { Terra: 3, Vento: 3 }, flavour: "Le radici puntano verso il cielo." },
-  { id: "N04", name: "Nodo della Forgia Nebulare", element: "Fuoco/Acqua", requirements: { Fuoco: 3, Acqua: 3 }, flavour: "Vapore e brace battono lo stesso ritmo." },
-  { id: "N05", name: "Nodo del Prisma Eterico", element: "Universale", universal: true, flavour: "Ogni colore e un frammento di memoria." }
-];
-
-const CATALYSTS = [
-  ["C01", "Scintilla Risonante", "Fuoco", 1, "Dopo averla incanalata puoi guardare la prima carta del mazzo.", "Un piccolo sole tascabile."],
-  ["C02", "Braci Guidate", "Fuoco", 1, "Se giochi questa carta su un Nodo con almeno 1 Terra pesca 1 carta poi scarta 1 carta.", "Le braci seguono sentieri invisibili."],
-  ["C03", "Fiamma di Rame", "Fuoco", 1, "Nessun effetto.", "Calore stabile, volonta precisa."],
-  ["C04", "Lama Termica", "Fuoco", 2, "Puoi spostare 1 tua potenza Fuoco da un altro Nodo a questo.", "Taglia il freddo prima della materia."],
-  ["C05", "Sigillo Vulcanico", "Fuoco", 2, "Se questo Nodo viene stabilizzato in questo turno questa carta vale +1 per la maggioranza.", "Il sigillo si chiude solo nel momento esatto."],
-  ["C06", "Corona Incandescente", "Fuoco", 2, "Nessun effetto.", "La luce sceglie il suo portatore."],
-  ["C07", "Cuore di Magma", "Fuoco", 3, "Dopo averla incanalata scarta 1 carta dalla mano.", "Potere puro, difficile da trattenere."],
-  ["C08", "Goccia Memoria", "Acqua", 1, "Dopo averla incanalata puoi riprendere in mano 1 tua carta valore 1 da un Nodo diverso.", "L'acqua non dimentica la forma."],
-  ["C09", "Velo di Rugiada", "Acqua", 1, "Nessun effetto.", "Una difesa sottile come il mattino."],
-  ["C10", "Anello di Marea", "Acqua", 1, "Se il Nodo contiene Vento questa carta vale +1 fino alla fine del turno.", "La corrente ascolta il cielo."],
-  ["C11", "Canale Cristallino", "Acqua", 2, "Pesca 1 carta se hai meno carte in mano di ogni avversario.", "Trasparente, ma mai vuoto."],
-  ["C12", "Specchio Fluente", "Acqua", 2, "Puoi copiare l'elemento di un Catalizzatore valore 1 sullo stesso Nodo fino alla stabilizzazione.", "Riflette cio che serve, non cio che e vero."],
-  ["C13", "Pozza Lunare", "Acqua", 2, "Nessun effetto.", "La luna si versa senza cadere."],
-  ["C14", "Leviatano in Ampolla", "Acqua", 3, "Dopo averla incanalata non puoi lanciare Distorsioni in questo turno.", "Un mare intero, sigillato a fatica."],
-  ["C15", "Soffio Alto", "Vento", 1, "Dopo averla incanalata puoi cambiare bersaglio a una tua prossima azione di incanalamento in questo turno.", "Arriva prima della decisione."],
-  ["C16", "Piuma Eolica", "Vento", 1, "Nessun effetto.", "Leggera non significa fragile."],
-  ["C17", "Runa del Maestrale", "Vento", 1, "Se giochi una seconda carta su questo Nodo nello stesso turno essa vale +1 per la maggioranza.", "Il vento ama le sequenze."],
-  ["C18", "Spirale di Quarzo", "Vento", 2, "Puoi scambiare questa carta con un tuo Catalizzatore valore 1 su un altro Nodo.", "Una curva che corregge il destino."],
-  ["C19", "Ali di Ottone", "Vento", 2, "Nessun effetto.", "Ingranaggi abbastanza leggeri da sognare."],
-  ["C20", "Oracolo del Cielo", "Vento", 2, "Guarda le prime 2 carte del mazzo e rimettile in qualsiasi ordine.", "Prevedere e solo ascoltare meglio."],
-  ["C21", "Ciclone Imbrigliato", "Vento", 3, "Dopo averla incanalata un avversario pesca 1 carta.", "Libero anche quando viene catturato."],
-  ["C22", "Seme Litico", "Terra", 1, "Nessun effetto.", "Da una pietra puo nascere una mappa."],
-  ["C23", "Radice di Ferro", "Terra", 1, "Questa carta non puo essere spostata da Distorsioni avversarie.", "Si aggrappa al mondo con pazienza."],
-  ["C24", "Argilla Viva", "Terra", 1, "Se il Nodo contiene Acqua questa carta vale +1 fino alla fine del turno.", "La forma arriva dopo il contatto."],
-  ["C25", "Colonna Basaltica", "Terra", 2, "Nessun effetto.", "Solida come un giuramento antico."],
-  ["C26", "Geode Senziente", "Terra", 2, "Quando viene incanalata puoi proteggere 1 altro tuo Catalizzatore su questo Nodo fino al tuo prossimo turno.", "Le pietre parlano piano."],
-  ["C27", "Martello Tellurico", "Terra", 2, "Puoi ridurre di 1 il valore di un Catalizzatore avversario su questo Nodo fino alla stabilizzazione.", "Non rompe: riequilibra."],
-  ["C28", "Titano Dormiente", "Terra", 3, "Dopo averla incanalata salta la tua prossima azione di pesca in questo turno.", "Quando si muove, la valle cambia nome."]
-].map(([id, name, element, power, effect, flavour]) => ({ id, name, category: "Catalizzatore", element, power, effect, flavour }));
-
-const DISTORTIONS = [
-  ["D01", "Sovraccarico Eterico", "Interferenza", "Scegli un Nodo: il prossimo Catalizzatore incanalato su quel Nodo in questo turno vale +1.", "Troppa energia e quasi una risposta."],
-  ["D02", "Frattura di Runa", "Interferenza", "Riduci di 1 il valore di un Catalizzatore su un Nodo fino alla stabilizzazione.", "Una linea incrinata puo deviare un destino."],
-  ["D03", "Rimbalzo Arcano", "Movimento", "Sposta un tuo Catalizzatore valore 1 o 2 da un Nodo a un altro Nodo non stabilizzato.", "Nessun incanto ama restare fermo."],
-  ["D04", "Velo di Stasi", "Difesa", "Scegli un tuo Catalizzatore: non puo essere spostato o ridotto fino al tuo prossimo turno.", "Il tempo trattiene il respiro."],
-  ["D05", "Scambio di Polarita", "Movimento", "Scambia due Catalizzatori dello stesso valore su due Nodi diversi.", "La posizione e una proprieta negoziabile."],
-  ["D06", "Eco Preveggente", "Controllo", "Guarda le prime 3 carte del mazzo; pescane 1 e rimetti le altre in fondo in qualsiasi ordine.", "Il futuro risponde a bassa voce."],
-  ["D07", "Scarica di Dispersione", "Interferenza", "Scegli un Nodo: ogni giocatore con almeno 2 Catalizzatori su quel Nodo scarta 1 carta a sua scelta da quel Nodo.", "Quando l'eco e troppo forte, il Nodo tossisce luce."],
-  ["D08", "Ricalibrazione", "Controllo", "Scegli un tuo Catalizzatore: cambia il suo elemento fino alla stabilizzazione mantenendo lo stesso valore.", "Il colore cambia, l'intenzione resta."],
-  ["D09", "Ancoraggio Comune", "Difesa", "Fino al tuo prossimo turno nessun giocatore puo stabilizzare il Nodo scelto.", "A volte salvare un Nodo significa rimandarlo."],
-  ["D10", "Impulso Gemello", "Accelerazione", "Dopo questa carta puoi incanalare immediatamente un Catalizzatore valore 1 come azione gratuita.", "Due battiti nello stesso istante."],
-  ["D11", "Archivio Sommerso", "Recupero", "Riprendi in mano 1 Catalizzatore dalla pila degli scarti, poi scarta 1 carta.", "Nulla scompare davvero sotto l'acqua."],
-  ["D12", "Disallineamento Gentile", "Controllo", "Scegli un avversario: nel suo prossimo turno la prima azione non puo essere pescare.", "Un invito cortese a improvvisare."]
-].map(([id, name, type, effect, flavour]) => ({ id, name, category: "Distorsione", type, effect, flavour }));
-
-const ELEMENTS = ["Fuoco", "Acqua", "Vento", "Terra"];
-const cssByElement = { Fuoco: "fire", Acqua: "water", Vento: "wind", Terra: "earth", Universale: "universal" };
+const BOT_STEP_MS = 650;
+const HELPFUL_DISTORTIONS = ["D01", "D02", "D06", "D10"];
+const ALL_CARDS = [...CATALYSTS, ...DISTORTIONS];
 
 let state = null;
 let selectedCardId = null;
@@ -63,53 +23,39 @@ let waitingForNode = null;
 let busyBot = false;
 let suggestedMove = null;
 let manualHint = "";
+let coverButton = null;
 
-const $ = (id) => document.getElementById(id);
-const clone = (value) => JSON.parse(JSON.stringify(value));
-const randomItem = (items) => items[Math.floor(Math.random() * items.length)];
+// ---------- piccoli helper ----------
+const totalsOf = (node) => sumByElement(node, ELEMENTS);
+const isComplete = (node) => meetsRequirements(node, ELEMENTS);
+const progress = (node) => progressOf(node, ELEMENTS);
+const isOver = () => state !== null && state.winners.length > 0;
+const currentPlayer = () => state.players[state.current];
+const listOpenNodes = () => state.nodes.filter((node) => node.capturedBy === null);
+const isCatalyst = (card) => card.category === "Catalizzatore";
+const isDistortion = (card) => card.category === "Distorsione";
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 
-function shuffle(items) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+function log(message) {
+  state.log.unshift(message);
+  state.log = state.log.slice(0, 45);
 }
 
 function makeDeck() {
-  return shuffle([...CATALYSTS, ...DISTORTIONS].map((card, index) => ({ ...card, uid: `${card.id}-${index}-${Math.random().toString(16).slice(2)}` })));
+  return shuffle(ALL_CARDS.map((card, index) => ({ ...card, uid: `${card.id}-${index}-${Math.random().toString(16).slice(2)}` })));
 }
 
-function initSetup() {
-  $("player-count").addEventListener("change", renderPlayerConfigs);
-  $("setup-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    startGame(readSetup());
-  });
-  $("demo-button").addEventListener("click", startGuidedDemo);
-  $("new-game-button").addEventListener("click", () => location.reload());
-  $("rules-button").addEventListener("click", () => $("rules-dialog").showModal());
-  $("draw-button").addEventListener("click", humanDraw);
-  $("end-turn-button").addEventListener("click", endTurn);
-  renderPlayerConfigs();
+// Copia "pulita" di una carta: toglie i campi che esistono solo mentre e su un Nodo.
+function baseCard(entry) {
+  const { owner, effectiveElement, effectivePower, mod, order, turnPlayed, protectedUntil, turnBonus, ...card } = entry;
+  return card;
 }
 
-function startGuidedDemo() {
-  $("player-count").value = "3";
-  renderPlayerConfigs();
-  document.querySelector('select[name="type-0"]').value = "human";
-  document.querySelector('select[name="type-1"]').value = "bot";
-  document.querySelector('select[name="type-2"]').value = "bot";
-  document.querySelector('input[name="name-0"]').value = "Arcanista";
-  document.querySelector('select[name="difficulty-1"]').value = Math.random() > .5 ? "base" : "strategic";
-  document.querySelector('select[name="difficulty-2"]').value = "strategic";
-  syncPlayerConfigVisibility();
-  startGame(readSetup());
-  log("Demo guidata: guarda il pannello Consiglio mosse per sapere dove cliccare.");
-  render();
+function ghostEntry(player, card) {
+  return { ...card, owner: player.id, effectiveElement: card.element, effectivePower: card.power, mod: 0, turnBonus: 0, protectedUntil: -1, turnPlayed: state.turnNumber, order: Infinity };
 }
 
+// ---------- setup ----------
 function renderPlayerConfigs() {
   const count = Number($("player-count").value);
   $("player-configs").innerHTML = Array.from({ length: count }, (_, index) => `
@@ -119,7 +65,7 @@ function renderPlayerConfigs() {
         <input name="name-${index}" type="text" maxlength="18" placeholder="Nome giocatore ${index + 1}">
       </label>
       <label class="type-field">Tipo
-        <select name="type-${index}" onchange="syncPlayerConfigVisibility()">
+        <select name="type-${index}">
           <option value="human"${index === 0 ? " selected" : ""}>Fisico</option>
           <option value="bot"${index > 0 ? " selected" : ""}>Bot</option>
         </select>
@@ -165,124 +111,57 @@ function readSetup() {
   }));
 }
 
+function startGuidedDemo() {
+  $("player-count").value = "3";
+  renderPlayerConfigs();
+  document.querySelector('select[name="type-0"]').value = "human";
+  document.querySelector('select[name="type-1"]').value = "bot";
+  document.querySelector('select[name="type-2"]').value = "bot";
+  document.querySelector('input[name="name-0"]').value = "Arcanista";
+  document.querySelector('select[name="difficulty-1"]').value = Math.random() > .5 ? "base" : "strategic";
+  document.querySelector('select[name="difficulty-2"]').value = "strategic";
+  syncPlayerConfigVisibility();
+  startGame(readSetup());
+  log("Demo guidata: guarda il pannello Consiglio mosse per sapere dove cliccare.");
+  render();
+}
+
 function startGame(players) {
-  const deck = makeDeck();
   state = {
     players,
-    deck,
+    deck: makeDeck(),
     discard: [],
-    nodes: clone(NODES).map((node) => ({ ...node, contributions: [], capturedBy: null, tempBoostNext: 0, lockedUntilTurn: -1 })),
-    current: 0,
-    actionsLeft: 2,
+    nodes: structuredClone(NODES).map((node) => ({ ...node, contributions: [], capturedBy: null, tempBoostNext: 0, lockedUntilTurn: -1 })),
+    // Regolamento, punto 2: il primo giocatore e scelto a caso.
+    current: Math.floor(Math.random() * players.length),
+    actionsLeft: TURN_RULES.actionsPerTurn,
     turnNumber: 0,
     contributionOrder: 0,
-    winner: null,
-    victoryTarget: players.length === 2 ? 3 : 2,
+    winners: [],
+    victoryTarget: victoryTargetForPlayerCount(players.length),
     log: []
   };
-  players.forEach((player) => drawCards(player, 4));
+  players.forEach((player) => drawCards(player, TURN_RULES.startingHandSize));
   $("setup").classList.add("hidden");
   $("game").classList.remove("hidden");
   log("La rete di Aetheria si risveglia.");
+  log(`${currentPlayer().name} apre il primo turno.`);
   render();
   maybeRunBot();
 }
 
-function currentPlayer() {
-  return state.players[state.current];
-}
-
-function log(message) {
-  state.log.unshift(message);
-  state.log = state.log.slice(0, 45);
-}
-
+// ---------- mazzo e mano ----------
 function drawCards(player, count = 1) {
   for (let i = 0; i < count; i += 1) {
     if (state.deck.length === 0) {
-      const recycled = state.discard.filter((card) => !card.fromNode);
-      state.discard = state.discard.filter((card) => card.fromNode);
-      state.deck = shuffle(recycled);
-      if (state.deck.length === 0) return;
+      // Regolamento, punto 8: tutti gli scarti tornano nel mazzo. Le carte ancora sui Nodi non sono negli scarti.
+      if (state.discard.length === 0) return;
+      state.deck = shuffle(state.discard);
+      state.discard = [];
       log("Gli scarti vengono rimescolati nel mazzo.");
     }
     player.hand.push(state.deck.pop());
   }
-}
-
-function humanDraw() {
-  if (!canHumanAct()) return;
-  const player = currentPlayer();
-  if (player.skipFirstDraw && state.actionsLeft === 2) {
-    log(`${player.name} non puo pescare come prima azione.`);
-    render();
-    return;
-  }
-  if (player.skipDrawThisTurn) {
-    log(`${player.name} deve saltare la prossima azione di pesca.`);
-    player.skipDrawThisTurn = false;
-    consumeAction();
-    return;
-  }
-  drawCards(player, 1);
-  log(`${player.name} pesca 1 carta.`);
-  consumeAction();
-}
-
-function canHumanAct() {
-  return state && !state.winner && currentPlayer().type === "human" && currentPlayer().handRevealed && !busyBot;
-}
-
-function consumeAction() {
-  const firstAction = state.actionsLeft === 2;
-  state.actionsLeft -= 1;
-  if (firstAction) currentPlayer().skipFirstDraw = false;
-  selectedCardId = null;
-  waitingForNode = null;
-  suggestedMove = null;
-  manualHint = "";
-  cleanupTurnEffectsIfNeeded();
-  checkVictory();
-  if (!state.winner && state.actionsLeft <= 0) endTurn();
-  else {
-    render();
-    maybeRunBot();
-  }
-}
-
-function cleanupTurnEffectsIfNeeded() {
-  if (state.actionsLeft <= 0) {
-    state.nodes.forEach((node) => { node.tempBoostNext = 0; });
-  }
-}
-
-function endTurn() {
-  if (!state || state.winner) return;
-  const player = currentPlayer();
-  while (player.hand.length > 7) {
-    const discarded = chooseDiscard(player);
-    discardFromHand(player, discarded.uid);
-    log(`${player.name} scarta ${discarded.name} per il limite mano.`);
-  }
-  state.current = (state.current + 1) % state.players.length;
-  state.turnNumber += 1;
-  state.actionsLeft = 2;
-  const next = currentPlayer();
-  next.cannotDistortThisTurn = false;
-  next.skipDrawThisTurn = false;
-  if (next.type === "human") next.handRevealed = false;
-  selectedCardId = null;
-  waitingForNode = null;
-  suggestedMove = null;
-  manualHint = "";
-  log(`Turno di ${next.name}.`);
-  render();
-  maybeRunBot();
-}
-
-function chooseDiscard(player) {
-  const distortions = player.hand.filter((card) => card.category === "Distorsione");
-  return distortions[0] || player.hand[0];
 }
 
 function discardFromHand(player, uid) {
@@ -293,22 +172,73 @@ function discardFromHand(player, uid) {
   return card;
 }
 
+function chooseDiscard(player) {
+  return player.hand.find(isDistortion) || player.hand[0];
+}
+
+// ---------- azioni del giocatore fisico ----------
+function canHumanAct() {
+  return Boolean(state) && !isOver() && currentPlayer().type === "human" && currentPlayer().handRevealed && !busyBot;
+}
+
+function clearSelection() {
+  selectedCardId = null;
+  waitingForNode = null;
+  suggestedMove = null;
+  manualHint = "";
+}
+
+function humanDraw() {
+  if (!canHumanAct()) return;
+  const player = currentPlayer();
+  if (shouldBlockFirstDraw(player, state.actionsLeft)) {
+    manualHint = "La prima azione del turno non puo essere pescare.";
+    log(`${player.name} non puo pescare come prima azione.`);
+    render();
+    return;
+  }
+  if (player.skipDrawThisTurn) {
+    player.skipDrawThisTurn = false;
+    log(`${player.name} salta la pesca per effetto di una carta.`);
+  } else {
+    drawCards(player, 1);
+    log(`${player.name} pesca 1 carta.`);
+  }
+  consumeAction();
+}
+
+function spendAction(player) {
+  if (state.actionsLeft === TURN_RULES.actionsPerTurn) player.skipFirstDraw = false;
+  state.actionsLeft -= 1;
+}
+
+function consumeAction() {
+  spendAction(currentPlayer());
+  clearSelection();
+  checkVictory();
+  if (!isOver() && state.actionsLeft <= 0) endTurn();
+  else {
+    render();
+    maybeRunBot();
+  }
+}
+
 function playHandCard(uid) {
   if (!canHumanAct()) return;
   const player = currentPlayer();
   const card = player.hand.find((item) => item.uid === uid);
   if (!card) return;
-  selectedCardId = uid;
-  if (card.category === "Catalizzatore") {
+  if (isCatalyst(card)) {
+    selectedCardId = uid;
     waitingForNode = { mode: "channel", cardUid: uid };
-    $("selection-hint").textContent = "Scegli un Nodo non stabilizzato per incanalare il Catalizzatore.";
-  } else if (card.category === "Distorsione") {
+    manualHint = "Scegli un Nodo non stabilizzato per incanalare il Catalizzatore.";
+  } else if (isDistortion(card)) {
     if (player.cannotDistortThisTurn) {
       log(`${player.name} non puo lanciare Distorsioni in questo turno.`);
-      render();
+    } else {
+      playDistortion(player, card);
       return;
     }
-    playDistortion(player, card);
   }
   render();
 }
@@ -318,34 +248,62 @@ function clickNode(nodeId) {
   const player = currentPlayer();
   const node = state.nodes.find((item) => item.id === nodeId);
   if (!node || node.capturedBy !== null) return;
-  if (waitingForNode.mode === "channel") {
-    const card = player.hand.find((item) => item.uid === waitingForNode.cardUid);
-    if (!card) return;
-    channelCard(player, card, node);
-    player.hand = player.hand.filter((item) => item.uid !== card.uid);
-    consumeAction();
-  }
+  const card = player.hand.find((item) => item.uid === waitingForNode.cardUid);
+  if (!card) return;
+  // La carta esce dalla mano prima degli effetti: cosi un effetto che scarta non puo ri-scartare la carta appena giocata.
+  player.hand = player.hand.filter((item) => item.uid !== card.uid);
+  channelCard(player, card, node);
+  consumeAction();
 }
 
+function playDistortion(player, card) {
+  if (!resolveDistortion(player, card)) {
+    log(`${player.name} non ha bersagli validi per ${card.name}.`);
+    clearSelection();
+    render();
+    return;
+  }
+  discardFromHand(player, card.uid);
+  log(`${player.name} lancia ${card.name}.`);
+  checkAllNodes();
+  consumeAction();
+}
+
+function revealCurrentHand() {
+  if (!state || currentPlayer().type !== "human") return;
+  currentPlayer().handRevealed = true;
+  render();
+}
+
+function coverCurrentHand() {
+  if (!state || currentPlayer().type !== "human" || busyBot) return;
+  currentPlayer().handRevealed = false;
+  clearSelection();
+  render();
+}
+
+// ---------- incanalamento ----------
 function channelCard(player, card, node, free = false) {
-  let element = card.element;
   let value = card.power;
   if (node.tempBoostNext > 0) {
     value += node.tempBoostNext;
     node.tempBoostNext = 0;
   }
-  if (card.id === "C10" && nodeTotals(node).Vento > 0) value += 1;
-  if (card.id === "C24" && nodeTotals(node).Acqua > 0) value += 1;
   if (card.id === "C17" && node.contributions.some((entry) => entry.owner === player.id && entry.turnPlayed === state.turnNumber)) {
     value += 1;
   }
+  // C10 e C24 valgono +1 solo fino alla fine del turno: il bonus e` tenuto a parte e rimosso in endTurn().
+  let turnBonus = 0;
+  if (card.id === "C10" && totalsOf(node).Vento > 0) turnBonus = 1;
+  if (card.id === "C24" && totalsOf(node).Acqua > 0) turnBonus = 1;
   node.contributions.push({
     ...card,
     owner: player.id,
-    effectiveElement: element,
+    effectiveElement: card.element,
     effectivePower: value,
-    mod: 0,
-    order: state.contributionOrder += 1,
+    mod: turnBonus,
+    turnBonus,
+    order: (state.contributionOrder += 1),
     turnPlayed: state.turnNumber,
     protectedUntil: -1
   });
@@ -356,7 +314,7 @@ function channelCard(player, card, node, free = false) {
 
 function applyCatalystSideEffect(player, card, node) {
   if (card.id === "C01" && state.deck.length) log(`${player.name} intravede: ${state.deck[state.deck.length - 1].name}.`);
-  if (card.id === "C02" && nodeTotals(node).Terra > 0) {
+  if (card.id === "C02" && totalsOf(node).Terra > 0) {
     drawCards(player, 1);
     if (player.hand.length) {
       const discarded = chooseDiscard(player);
@@ -382,125 +340,45 @@ function applyCatalystSideEffect(player, card, node) {
   if (card.id === "C28") player.skipDrawThisTurn = true;
 }
 
-function playDistortion(player, card) {
-  const playable = resolveDistortion(player, card);
-  if (!playable) {
-    selectedCardId = null;
-    log(`${player.name} non ha bersagli validi per ${card.name}.`);
-    render();
-    return;
-  }
-  discardFromHand(player, card.uid);
-  log(`${player.name} lancia ${card.name}.`);
-  checkAllNodes();
-  consumeAction();
+// ---------- regole delle Distorsioni ----------
+// Ogni predicato e` usato sia per l'esecuzione sia per bot e consiglio: cosi non possono discordare.
+function allOpenContributions() {
+  return listOpenNodes().flatMap((node) => node.contributions.map((entry) => ({ node, entry })));
 }
 
-function resolveDistortion(player, card) {
-  const openNodes = state.nodes.filter((node) => node.capturedBy === null);
-  const allContribs = openNodes.flatMap((node) => node.contributions.map((entry) => ({ node, entry })));
-  const ownContribs = allContribs.filter(({ entry }) => entry.owner === player.id);
-  const enemyContribs = allContribs.filter(({ entry }) => entry.owner !== player.id && !isProtected(entry));
-  if (card.id === "D01") {
-    const node = chooseNodeForPlayer(player, openNodes);
-    if (!node) return false;
-    node.tempBoostNext = 1;
-    log(`${node.name} riceve un sovraccarico temporaneo.`);
-    return true;
-  }
-  if (card.id === "D02") {
-    const target = bestEnemyContribution(player) || enemyContribs[0];
-    if (!target) return false;
-    target.entry.mod -= 1;
-    log(`${target.entry.name} viene ridotta di 1.`);
-    return true;
-  }
-  if (card.id === "D03") {
-    const movable = ownContribs.find(({ entry }) => entry.effectivePower + entry.mod <= 2 && !isProtected(entry));
-    const destination = openNodes.find((node) => movable && node.id !== movable.node.id);
-    if (!movable || !destination) return false;
-    moveContribution(movable.node, destination, movable.entry);
-    return true;
-  }
-  if (card.id === "D04") {
-    const target = ownContribs[0];
-    if (!target) return false;
-    target.entry.protectedUntil = state.turnNumber + state.players.length;
-    log(`${target.entry.name} viene protetta.`);
-    return true;
-  }
-  if (card.id === "D05") {
-    const pair = findSwapPair(allContribs);
-    if (!pair) return false;
-    moveContribution(pair.a.node, pair.b.node, pair.a.entry, false);
-    moveContribution(pair.b.node, pair.a.node, pair.b.entry, false);
-    log(`${pair.a.entry.name} e ${pair.b.entry.name} si scambiano posizione.`);
-    return true;
-  }
-  if (card.id === "D06") {
-    const seen = state.deck.splice(Math.max(0, state.deck.length - 3));
-    if (!seen.length) return false;
-    const pick = bestCardForBot(player, seen);
-    player.hand.push(pick);
-    seen.filter((item) => item.uid !== pick.uid).forEach((item) => state.deck.unshift(item));
-    log(`${player.name} sceglie una carta tra le prime tre.`);
-    return true;
-  }
-  if (card.id === "D07") {
-    const node = openNodes.find((item) => {
-      const owners = groupByOwner(item.contributions);
-      return Object.values(owners).some((entries) => entries.length >= 2);
-    });
-    if (!node) return false;
-    Object.entries(groupByOwner(node.contributions)).forEach(([owner, entries]) => {
-      if (entries.length >= 2) removeContribution(node, entries[0]);
-    });
-    log(`${node.name} disperde una carta dai giocatori piu investiti.`);
-    return true;
-  }
-  if (card.id === "D08") {
-    const target = ownContribs[0];
-    if (!target) return false;
-    target.entry.effectiveElement = bestElementForNode(target.node);
-    log(`${target.entry.name} viene ricalibrata in ${target.entry.effectiveElement}.`);
-    return true;
-  }
-  if (card.id === "D09") {
-    const node = chooseThreatNode(player);
-    if (!node) return false;
-    node.lockedUntilTurn = state.turnNumber + state.players.length;
-    log(`${node.name} viene ancorato fino al prossimo giro.`);
-    return true;
-  }
-  if (card.id === "D10") {
-    const valueOne = player.hand.find((item) => item.category === "Catalizzatore" && item.power === 1);
-    const node = valueOne && chooseNodeForPlayer(player, openNodes, valueOne);
-    if (!valueOne || !node) return false;
-    player.hand = player.hand.filter((item) => item.uid !== valueOne.uid);
-    channelCard(player, valueOne, node, true);
-    return true;
-  }
-  if (card.id === "D11") {
-    const recoveredIndex = state.discard.findIndex((item) => item.category === "Catalizzatore");
-    if (recoveredIndex < 0) return false;
-    const [recovered] = state.discard.splice(recoveredIndex, 1);
-    player.hand.push(recovered);
-    if (player.hand.length) discardFromHand(player, chooseDiscard(player).uid);
-    log(`${player.name} recupera un Catalizzatore dagli scarti.`);
-    return true;
-  }
-  if (card.id === "D12") {
-    const target = state.players.find((item) => item.id !== player.id);
-    if (!target) return false;
-    target.skipFirstDraw = true;
-    log(`${target.name} non potra pescare come prima azione.`);
-    return true;
-  }
-  return false;
+function ownContributions(player) {
+  return allOpenContributions().filter(({ entry }) => entry.owner === player.id);
 }
 
-function isProtected(entry) {
-  return entry.id === "C23" || entry.protectedUntil >= state.turnNumber;
+// Protezione: C23 non puo essere spostata da avversari; protectedUntil copre tutti.
+function isProtected(entry, byPlayerId) {
+  if (entry.protectedUntil > state.turnNumber) return true;
+  return entry.id === "C23" && entry.owner !== byPlayerId;
+}
+
+function isShielded(entry) {
+  return entry.protectedUntil > state.turnNumber || entry.id === "C23";
+}
+
+function findMovable(player) {
+  return ownContributions(player).find(({ entry }) => valueOf(entry) <= 2 && !isProtected(entry, player.id));
+}
+
+function bestEnemyContribution(player) {
+  return allOpenContributions()
+    .filter(({ entry }) => entry.owner !== player.id && !isProtected(entry, player.id))
+    .sort((a, b) => valueOf(b.entry) - valueOf(a.entry))[0];
+}
+
+function findSwapPair(items) {
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      if (items[i].node.id !== items[j].node.id && valueOf(items[i].entry) === valueOf(items[j].entry)) {
+        return { a: items[i], b: items[j] };
+      }
+    }
+  }
+  return null;
 }
 
 function groupByOwner(entries) {
@@ -511,258 +389,396 @@ function groupByOwner(entries) {
   }, {});
 }
 
+function findCrowdedNode() {
+  return listOpenNodes().find((node) => Object.values(groupByOwner(node.contributions)).some((entries) => entries.length >= 2));
+}
+
+function bestElementForNode(node) {
+  const totals = totalsOf(node);
+  if (node.universal) return [...ELEMENTS].sort((a, b) => totals[a] - totals[b])[0];
+  return Object.entries(node.requirements).sort((a, b) => (totals[a[0]] / a[1]) - (totals[b[0]] / b[1]))[0][0];
+}
+
+function chooseNodeForCard(player, nodes, card) {
+  return bestCatalystPlay(player, [card], nodes)?.node || nodes[0] || null;
+}
+
 function removeContribution(node, entry) {
   node.contributions = node.contributions.filter((item) => item.uid !== entry.uid);
-  state.discard.push({ ...entry, fromNode: true });
+  state.discard.push(baseCard(entry));
 }
 
-function moveContribution(fromNode, toNode, entry, announce = true) {
+function moveContribution(fromNode, toNode, entry) {
   fromNode.contributions = fromNode.contributions.filter((item) => item.uid !== entry.uid);
   toNode.contributions.push(entry);
-  if (announce) log(`${entry.name} si sposta su ${toNode.name}.`);
 }
 
-function findSwapPair(items) {
-  for (let i = 0; i < items.length; i += 1) {
-    for (let j = i + 1; j < items.length; j += 1) {
-      if (items[i].node.id !== items[j].node.id && currentValue(items[i].entry) === currentValue(items[j].entry)) {
-        return { a: items[i], b: items[j] };
-      }
-    }
+function isDistortionPlayable(player, card) {
+  const open = listOpenNodes();
+  switch (card.id) {
+    case "D01": return open.length > 0;
+    case "D02": return Boolean(bestEnemyContribution(player));
+    case "D03": return Boolean(findMovable(player)) && open.length > 1;
+    case "D04": return ownContributions(player).length > 0;
+    case "D05": return Boolean(findSwapPair(allOpenContributions().filter(({ entry }) => !isProtected(entry, player.id))));
+    case "D06": return state.deck.length > 0;
+    case "D07": return Boolean(findCrowdedNode());
+    case "D08": return ownContributions(player).length > 0;
+    case "D09": return open.length > 0;
+    case "D10": return open.length > 0 && player.hand.some((item) => isCatalyst(item) && item.power === 1);
+    case "D11": return state.discard.some(isCatalyst);
+    case "D12": return state.players.length > 1;
+    default: return false;
   }
-  return null;
 }
 
-function currentValue(entry) {
-  return Math.max(0, entry.effectivePower + entry.mod);
+function canPlayDistortion(player, card) {
+  return !player.cannotDistortThisTurn && isDistortionPlayable(player, card);
 }
 
-function nodeTotals(node) {
-  const totals = { Fuoco: 0, Acqua: 0, Vento: 0, Terra: 0 };
-  node.contributions.forEach((entry) => {
-    totals[entry.effectiveElement] += currentValue(entry);
-  });
-  return totals;
+// Applica l'effetto. Restituisce false (senza alterare nulla) se non ha bersagli validi.
+function resolveDistortion(player, card) {
+  if (!isDistortionPlayable(player, card)) return false;
+  const open = listOpenNodes();
+  if (card.id === "D01") {
+    const node = open.slice().sort((a, b) => progress(b) - progress(a))[0];
+    node.tempBoostNext = 1;
+    log(`${node.name} riceve un sovraccarico temporaneo.`);
+    return true;
+  }
+  if (card.id === "D02") {
+    const target = bestEnemyContribution(player).entry;
+    target.mod -= 1;
+    log(`${target.name} viene ridotta di 1.`);
+    return true;
+  }
+  if (card.id === "D03") {
+    const movable = findMovable(player);
+    const destination = open.find((node) => node.id !== movable.node.id);
+    moveContribution(movable.node, destination, movable.entry);
+    log(`${movable.entry.name} si sposta su ${destination.name}.`);
+    return true;
+  }
+  if (card.id === "D04") {
+    const target = ownContributions(player)[0];
+    target.entry.protectedUntil = state.turnNumber + state.players.length;
+    log(`${target.entry.name} viene protetta.`);
+    return true;
+  }
+  if (card.id === "D05") {
+    const pair = findSwapPair(allOpenContributions().filter(({ entry }) => !isProtected(entry, player.id)));
+    moveContribution(pair.a.node, pair.b.node, pair.a.entry);
+    moveContribution(pair.b.node, pair.a.node, pair.b.entry);
+    log(`${pair.a.entry.name} e ${pair.b.entry.name} si scambiano posizione.`);
+    return true;
+  }
+  if (card.id === "D06") {
+    const seen = state.deck.splice(Math.max(0, state.deck.length - 3));
+    const pick = bestCardForBot(seen);
+    player.hand.push(pick);
+    seen.filter((item) => item.uid !== pick.uid).forEach((item) => state.deck.unshift(item));
+    log(`${player.name} sceglie una carta tra le prime tre.`);
+    return true;
+  }
+  if (card.id === "D07") {
+    const node = findCrowdedNode();
+    Object.values(groupByOwner(node.contributions)).forEach((entries) => {
+      if (entries.length >= 2) removeContribution(node, entries[0]);
+    });
+    log(`${node.name} disperde una carta dai giocatori piu investiti.`);
+    return true;
+  }
+  if (card.id === "D08") {
+    const target = ownContributions(player)[0];
+    target.entry.effectiveElement = bestElementForNode(target.node);
+    log(`${target.entry.name} viene ricalibrata in ${target.entry.effectiveElement}.`);
+    return true;
+  }
+  if (card.id === "D09") {
+    const node = open.slice().sort((a, b) => progress(b) - progress(a))[0];
+    node.lockedUntilTurn = state.turnNumber + state.players.length;
+    log(`${node.name} viene ancorato fino al prossimo giro.`);
+    return true;
+  }
+  if (card.id === "D10") {
+    const valueOne = player.hand.find((item) => isCatalyst(item) && item.power === 1);
+    const node = chooseNodeForCard(player, open, valueOne);
+    discardFromHand(player, card.uid);
+    player.hand = player.hand.filter((item) => item.uid !== valueOne.uid);
+    channelCard(player, valueOne, node, true);
+    return true;
+  }
+  if (card.id === "D11") {
+    const index = state.discard.findIndex(isCatalyst);
+    discardFromHand(player, card.uid);
+    const [recovered] = state.discard.splice(index, 1);
+    player.hand.push(recovered);
+    if (player.hand.length) discardFromHand(player, chooseDiscard(player).uid);
+    log(`${player.name} recupera un Catalizzatore dagli scarti.`);
+    return true;
+  }
+  if (card.id === "D12") {
+    const target = state.players.find((item) => item.id !== player.id);
+    target.skipFirstDraw = true;
+    log(`${target.name} non potra pescare come prima azione.`);
+    return true;
+  }
+  return false;
 }
 
+// ---------- stabilizzazione, punteggio e vittoria ----------
 function checkAllNodes() {
   state.nodes.forEach(checkNodeStabilization);
 }
 
 function checkNodeStabilization(node) {
-  if (node.capturedBy !== null || node.lockedUntilTurn >= state.turnNumber) return;
-  if (!isNodeComplete(node)) return;
-  const scores = {};
-  node.contributions.forEach((entry) => {
-    scores[entry.owner] = (scores[entry.owner] || 0) + currentValue(entry) + (entry.id === "C05" ? 1 : 0);
-  });
-  const contenders = Object.entries(scores).sort((a, b) => b[1] - a[1]);
-  if (!contenders.length) return;
-  let winnerId = Number(contenders[0][0]);
-  if (contenders.length > 1 && contenders[0][1] === contenders[1][1]) {
-    winnerId = node.contributions
-      .filter((entry) => scores[entry.owner] === contenders[0][1])
-      .sort((a, b) => a.order - b.order)[0].owner;
-  }
+  if (node.capturedBy !== null || node.lockedUntilTurn > state.turnNumber) return;
+  if (!isComplete(node)) return;
+  const scores = majorityScores(node);
+  const ranked = Object.entries(scores).map(([owner, power]) => [Number(owner), power]).sort((a, b) => b[1] - a[1]);
+  const topPower = ranked[0][1];
+  const tied = ranked.filter(([, power]) => power === topPower).map(([owner]) => owner);
+  // Regolamento, punto 6: in pareggio vince chi ha contribuito per primo tra i pari.
+  const winnerId = tied.length === 1
+    ? tied[0]
+    : node.contributions.filter((entry) => tied.includes(entry.owner)).sort((a, b) => a.order - b.order)[0].owner;
+  const winner = state.players[winnerId];
   node.capturedBy = winnerId;
-  state.players[winnerId].captured.push({ id: node.id, name: node.name });
-  node.contributions.forEach((entry) => state.discard.push({ ...entry, fromNode: true }));
+  winner.captured.push({ id: node.id, name: node.name, power: topPower });
+  node.contributions.forEach((entry) => state.discard.push(baseCard(entry)));
   node.contributions = [];
-  log(`${state.players[winnerId].name} stabilizza ${node.name}.`);
+  log(`${winner.name} stabilizza ${node.name}.`);
   checkVictory();
 }
 
-function isNodeComplete(node) {
-  const totals = nodeTotals(node);
-  if (node.universal) return ELEMENTS.filter((element) => totals[element] >= 2).length >= 3;
-  return Object.entries(node.requirements).every(([element, needed]) => totals[element] >= needed);
+function winnerNames() {
+  return state.winners.map((id) => state.players[id].name).join(" e ");
 }
 
 function checkVictory() {
-  const winner = state.players.find((player) => player.captured.length >= state.victoryTarget);
-  if (winner) {
-    state.winner = winner.id;
-    log(`${winner.name} vince la partita.`);
-  }
-  render();
+  if (isOver()) return;
+  const qualified = state.players.filter((player) => player.captured.length >= state.victoryTarget);
+  if (qualified.length === 0) return;
+  // Regolamento, punto 9: a parita di condizione vince chi ha piu potenza sui Nodi ottenuti; se resta parita, e condivisa.
+  const powerOf = (player) => player.captured.reduce((sum, node) => sum + node.power, 0);
+  const best = Math.max(...qualified.map(powerOf));
+  state.winners = qualified.filter((player) => powerOf(player) === best).map((player) => player.id);
+  log(state.winners.length === 1 ? `${winnerNames()} vince la partita.` : `Vittoria condivisa: ${winnerNames()}.`);
 }
 
+// ---------- fine turno ----------
+function endTurn() {
+  if (!state || isOver()) return;
+  const player = currentPlayer();
+  while (player.hand.length > TURN_RULES.maxHandSize) {
+    const discarded = chooseDiscard(player);
+    discardFromHand(player, discarded.uid);
+    log(`${player.name} scarta ${discarded.name} per il limite mano.`);
+  }
+  expireTurnEffects();
+  state.current = (state.current + 1) % state.players.length;
+  state.turnNumber += 1;
+  state.actionsLeft = TURN_RULES.actionsPerTurn;
+  const next = currentPlayer();
+  next.cannotDistortThisTurn = false;
+  next.skipDrawThisTurn = false;
+  if (next.type === "human") next.handRevealed = false;
+  clearSelection();
+  log(`Turno di ${esc(next.name)}.`);
+  render();
+  maybeRunBot();
+}
+
+function expireTurnEffects() {
+  state.nodes.forEach((node) => {
+    node.tempBoostNext = 0;
+    node.contributions.forEach((entry) => {
+      entry.mod -= entry.turnBonus || 0;
+      entry.turnBonus = 0;
+    });
+  });
+}
+
+// ---------- bot ----------
 function maybeRunBot() {
-  if (!state || state.winner || busyBot || currentPlayer().type !== "bot") return;
+  if (!state || isOver() || busyBot || currentPlayer().type !== "bot") return;
   busyBot = true;
   render();
-  window.setTimeout(() => {
-    runBotTurn();
+  window.setTimeout(botStep, BOT_STEP_MS);
+}
+
+// Un'azione del bot per passo, cosi il giocatore fisico segue cosa succede.
+function botStep() {
+  const player = currentPlayer();
+  if (isOver()) {
+    busyBot = false;
+    render();
+    return;
+  }
+  performBotAction(player, chooseBotAction(player));
+  if (!isOver() && state.actionsLeft <= 0) endTurn();
+  if (isOver() || currentPlayer() !== player) {
     busyBot = false;
     render();
     maybeRunBot();
-  }, 550);
+    return;
+  }
+  render();
+  window.setTimeout(botStep, BOT_STEP_MS);
 }
 
-function runBotTurn() {
-  const player = currentPlayer();
-  while (!state.winner && state.actionsLeft > 0 && currentPlayer().id === player.id) {
-    const action = chooseBotAction(player);
-    if (action.type === "draw") botDraw(player);
-    if (action.type === "channel") {
-      player.hand = player.hand.filter((card) => card.uid !== action.card.uid);
-      channelCard(player, action.card, action.node);
-      if (state.actionsLeft === 2) player.skipFirstDraw = false;
-      state.actionsLeft -= 1;
-      checkVictory();
-    }
-    if (action.type === "distort") {
-      resolveDistortion(player, action.card);
-      discardFromHand(player, action.card.uid);
-      log(`${player.name} lancia ${action.card.name}.`);
-      if (state.actionsLeft === 2) player.skipFirstDraw = false;
-      state.actionsLeft -= 1;
-      checkAllNodes();
-    }
-    if (state.actionsLeft <= 0) endTurn();
+function performBotAction(player, action) {
+  if (action.type === "channel") {
+    player.hand = player.hand.filter((card) => card.uid !== action.card.uid);
+    channelCard(player, action.card, action.node);
+    spendAction(player);
+    checkVictory();
+    return;
   }
+  if (action.type === "distort" && resolveDistortion(player, action.card)) {
+    discardFromHand(player, action.card.uid);
+    log(`${player.name} lancia ${action.card.name}.`);
+    checkAllNodes();
+    spendAction(player);
+    checkVictory();
+    return;
+  }
+  botDraw(player);
 }
 
 function botDraw(player) {
-  if (player.skipFirstDraw && state.actionsLeft === 2) {
-    player.skipFirstDraw = false;
-    log(`${player.name} evita la pesca bloccata.`);
-    state.actionsLeft -= 1;
-    return;
-  }
-  if (player.skipDrawThisTurn) {
+  if (shouldBlockFirstDraw(player, state.actionsLeft)) {
+    log(`${player.name} non puo pescare come prima azione.`);
+  } else if (player.skipDrawThisTurn) {
     player.skipDrawThisTurn = false;
     log(`${player.name} salta una pesca.`);
-    state.actionsLeft -= 1;
-    return;
+  } else {
+    drawCards(player, 1);
+    log(`${player.name} pesca 1 carta.`);
   }
-  drawCards(player, 1);
-  log(`${player.name} pesca 1 carta.`);
-  state.actionsLeft -= 1;
+  spendAction(player);
 }
 
 function chooseBotAction(player) {
-  const openNodes = state.nodes.filter((node) => node.capturedBy === null);
-  const catalysts = player.hand.filter((card) => card.category === "Catalizzatore");
-  const distortions = player.hand.filter((card) => card.category === "Distorsione");
+  const open = listOpenNodes();
+  const catalysts = player.hand.filter(isCatalyst);
+  const playable = player.hand.filter((card) => isDistortion(card) && canPlayDistortion(player, card));
+  if (open.length === 0) return { type: "draw" };
+
   if (player.difficulty === "base") {
-    const playableCatalyst = catalysts.length && randomItem(catalysts);
-    if (playableCatalyst && Math.random() > .25) return { type: "channel", card: playableCatalyst, node: randomItem(openNodes) };
-    if (distortions.length && !player.cannotDistortThisTurn && Math.random() > .5) return { type: "distort", card: randomItem(distortions) };
+    const settings = BOT_DIFFICULTIES.base;
+    if (catalysts.length && Math.random() < settings.randomCatalystChance) {
+      return { type: "channel", card: randomItem(catalysts), node: randomItem(open) };
+    }
+    if (playable.length && Math.random() < settings.randomDistortionChance) {
+      return { type: "distort", card: randomItem(playable) };
+    }
     return { type: "draw" };
   }
-  const winningPlay = bestImmediateNodeCompletion(player, catalysts, openNodes);
+
+  const winningPlay = bestImmediateNodeCompletion(player, catalysts, open);
   if (winningPlay) return winningPlay;
-  const helpfulDistortion = distortions.find((card) => ["D01", "D02", "D06", "D10"].includes(card.id)) && !player.cannotDistortThisTurn;
-  if (helpfulDistortion && player.hand.length >= 4) return { type: "distort", card: helpfulDistortion };
-  const bestCatalyst = bestCatalystPlay(player, catalysts, openNodes);
+  const helpful = playable.find((card) => HELPFUL_DISTORTIONS.includes(card.id));
+  if (helpful && player.hand.length >= 4) return { type: "distort", card: helpful };
+  const bestCatalyst = bestCatalystPlay(player, catalysts, open);
   if (bestCatalyst) return bestCatalyst;
+  const bestDistortion = playable.sort((a, b) => distortionPriority(b.id) - distortionPriority(a.id))[0];
+  if (bestDistortion) return { type: "distort", card: bestDistortion };
   return { type: "draw" };
+}
+
+function bestCardForBot(cards) {
+  const catalyst = cards.filter(isCatalyst).sort((a, b) => b.power - a.power)[0];
+  return catalyst || cards[0];
+}
+
+function withGhost(node, player, card) {
+  return { ...node, contributions: [...node.contributions, ghostEntry(player, card)] };
 }
 
 function bestImmediateNodeCompletion(player, catalysts, nodes) {
   for (const card of catalysts) {
     for (const node of nodes) {
-      const ghost = clone(node);
-      ghost.contributions.push({ ...card, owner: player.id, effectiveElement: card.element, effectivePower: card.power, mod: 0, order: 999 });
-      if (isNodeComplete(ghost)) return { type: "channel", card, node };
+      if (isComplete(withGhost(node, player, card))) return { type: "channel", card, node };
     }
   }
   return null;
 }
 
+function scoreChannel(player, card, node) {
+  const ownPower = node.contributions
+    .filter((entry) => entry.owner === player.id)
+    .reduce((sum, entry) => sum + valueOf(entry), 0);
+  return scoreCatalystForBot({ card, node, totals: totalsOf(node), ownPower });
+}
+
 function bestCatalystPlay(player, catalysts, nodes) {
   let best = null;
   let bestScore = -Infinity;
-  catalysts.forEach((card) => {
-    nodes.forEach((node) => {
-      const score = scoreCatalystOnNode(player, card, node);
+  for (const card of catalysts) {
+    for (const node of nodes) {
+      const score = scoreChannel(player, card, node);
       if (score > bestScore) {
         bestScore = score;
         best = { type: "channel", card, node };
       }
-    });
-  });
+    }
+  }
   return best;
 }
 
-function scoreCatalystOnNode(player, card, node) {
-  const totals = nodeTotals(node);
-  let score = card.power;
-  if (node.universal) {
-    if (totals[card.element] < 2) score += 3;
-  } else if (node.requirements[card.element]) {
-    score += Math.max(0, node.requirements[card.element] - totals[card.element]) * 1.4;
-  } else {
-    score -= 2;
-  }
-  const ownPower = node.contributions.filter((entry) => entry.owner === player.id).reduce((sum, entry) => sum + currentValue(entry), 0);
-  score += ownPower * .4;
-  return score;
-}
-
-function chooseNodeForPlayer(player, nodes, card = null) {
-  if (player.difficulty === "strategic") {
-    const catalyst = card || player.hand.find((item) => item.category === "Catalizzatore");
-    if (catalyst) return bestCatalystPlay(player, [catalyst], nodes)?.node || nodes[0];
-  }
-  return nodes[0] || null;
-}
-
-function chooseThreatNode(player) {
-  return state.nodes
-    .filter((node) => node.capturedBy === null)
-    .sort((a, b) => completionRatio(b) - completionRatio(a))[0];
-}
-
-function completionRatio(node) {
-  const totals = nodeTotals(node);
-  if (node.universal) return ELEMENTS.reduce((sum, element) => sum + Math.min(2, totals[element]), 0) / 6;
-  const needed = Object.values(node.requirements).reduce((a, b) => a + b, 0);
-  const current = Object.entries(node.requirements).reduce((sum, [element, value]) => sum + Math.min(value, totals[element]), 0);
-  return current / needed;
-}
-
-function bestEnemyContribution(player) {
-  return state.nodes
-    .flatMap((node) => node.contributions.map((entry) => ({ node, entry })))
-    .filter(({ entry }) => entry.owner !== player.id && !isProtected(entry))
-    .sort((a, b) => currentValue(b.entry) - currentValue(a.entry))[0];
-}
-
-function bestCardForBot(player, cards) {
-  const catalyst = cards.filter((card) => card.category === "Catalizzatore").sort((a, b) => b.power - a.power)[0];
-  return catalyst || cards[0];
-}
-
-function bestElementForNode(node) {
-  const totals = nodeTotals(node);
-  if (node.universal) return ELEMENTS.sort((a, b) => totals[a] - totals[b])[0];
-  return Object.entries(node.requirements).sort((a, b) => (totals[a[0]] / a[1]) - (totals[b[0]] / b[1]))[0][0];
-}
-
+// ---------- render ----------
 function render() {
   if (!state) return;
+  const focus = captureFocus();
   const player = currentPlayer();
-  $("current-player").textContent = state.winner !== null ? `${state.players[state.winner].name} ha vinto` : `${player.name}${player.type === "bot" ? " (bot)" : ""}`;
-  $("actions-left").textContent = state.actionsLeft;
+  const over = isOver();
+  $("current-player").textContent = over ? `${winnerNames()} ha vinto` : `${player.name}${player.type === "bot" ? " (bot)" : ""}`;
+  $("actions-left").textContent = over ? "-" : state.actionsLeft;
   $("deck-count").textContent = state.deck.length;
   $("victory-target").textContent = `${state.victoryTarget} Nodi`;
-  $("draw-button").disabled = !canHumanAct();
-  $("end-turn-button").disabled = !canHumanAct();
-  $("selection-hint").textContent = state.winner !== null ? "Partita conclusa." : manualHint || (waitingForNode ? "Scegli un Nodo valido." : busyBot ? "Il bot sta ragionando..." : "Scegli una carta o pesca.");
+  const actionable = canHumanAct();
+  $("draw-button").disabled = !actionable;
+  $("end-turn-button").disabled = !actionable;
+  coverButton.hidden = over || player.type !== "human" || !player.handRevealed;
+  $("selection-hint").textContent = selectionHint();
   renderPlayers();
   renderNodes();
   renderHand();
   renderAdvisor();
   renderLog();
+  restoreFocus(focus);
+}
+
+function selectionHint() {
+  if (isOver()) return "Partita conclusa.";
+  if (manualHint) return manualHint;
+  if (waitingForNode) return "Scegli un Nodo valido.";
+  if (busyBot) return "Il bot sta ragionando...";
+  return "Scegli una carta o pesca.";
+}
+
+// Il DOM viene ricostruito a ogni render: si ripristina il focus da tastiera sull'elemento equivalente.
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  if (el.dataset.cardUid) return `[data-card-uid="${el.dataset.cardUid}"]`;
+  if (el.dataset.nodeId) return `[data-node-id="${el.dataset.nodeId}"]`;
+  if (el.dataset.suggest) return `[data-suggest="${el.dataset.suggest}"]`;
+  if (el.dataset.action) return `[data-action="${el.dataset.action}"]`;
+  if (el.id) return `#${el.id}`;
+  return null;
+}
+
+function restoreFocus(selector) {
+  if (selector) document.querySelector(selector)?.focus({ preventScroll: true });
 }
 
 function renderPlayers() {
   $("players").innerHTML = state.players.map((player) => `
-    <section class="player-card ${player.id === state.current ? "active" : ""} ${player.id === state.winner ? "winner" : ""}">
+    <section class="player-card ${player.id === state.current ? "active" : ""} ${state.winners.includes(player.id) ? "winner" : ""}">
       <div class="player-name">
-        <span>${player.name}</span>
+        <span>${esc(player.name)}</span>
         <span>${player.type === "bot" ? "Bot" : "Fisico"}</span>
       </div>
       <div class="player-stats">
@@ -775,9 +791,11 @@ function renderPlayers() {
 }
 
 function renderNodes() {
+  const selecting = Boolean(waitingForNode) && canHumanAct();
   $("nodes").innerHTML = state.nodes.map((node) => {
-    const totals = nodeTotals(node);
+    const totals = totalsOf(node);
     const captured = node.capturedBy !== null;
+    const interactive = selecting && !captured;
     const reqs = node.universal
       ? `<span class="element-pill pill-universal">3 elementi a 2+</span>`
       : Object.entries(node.requirements).map(([element, value]) => `<span class="element-pill pill-${cssByElement[element]}">${element} ${value}</span>`).join("");
@@ -786,14 +804,15 @@ function renderNodes() {
         <b>${element[0]}</b>${totals[element]}
       </span>
     `).join("");
+    const a11y = interactive ? `role="button" tabindex="0" aria-label="Scegli ${esc(node.name)}"` : "";
     return `
-      <article class="node-card node ${captured ? "captured" : ""} ${waitingForNode ? "selectable" : ""} ${suggestedMove?.nodeId === node.id ? "suggested" : ""}" onclick="clickNode('${node.id}')" data-node-id="${node.id}">
+      <article class="node-card node ${captured ? "captured" : ""} ${interactive ? "selectable" : ""} ${suggestedMove?.nodeId === node.id ? "suggested" : ""}" data-node-id="${node.id}" ${a11y}>
         <div class="corner-badges">${cornerBadges}</div>
         <div class="node-art"><img src="${nodeImagePath(node)}" onerror="this.onerror=null;this.src='${nodeTemplatePath()}'" alt=""></div>
         <div class="card-head">
           <div>
             <div class="card-title">${node.name}</div>
-            <div class="card-type">${captured ? `Stabilizzato da ${state.players[node.capturedBy].name}` : node.element}</div>
+            <div class="card-type">${captured ? `Stabilizzato da ${esc(state.players[node.capturedBy].name)}` : node.element}</div>
           </div>
           <div class="orb">N</div>
         </div>
@@ -808,30 +827,31 @@ function renderNodes() {
 function renderContribution(entry) {
   return `
     <div class="mini-card ${cssByElement[entry.effectiveElement]}">
-      <strong>${entry.name}</strong> - ${state.players[entry.owner].name}<br>
-      ${entry.effectiveElement} ${currentValue(entry)}${isProtected(entry) ? " - protetta" : ""}
+      <strong>${entry.name}</strong> - ${esc(state.players[entry.owner].name)}<br>
+      ${entry.effectiveElement} ${valueOf(entry)}${isShielded(entry) ? " - protetta" : ""}
     </div>
   `;
 }
 
 function renderHand() {
   const player = currentPlayer();
+  const hand = $("hand");
   $("hand-title").textContent = `Mano di ${player.name}`;
-  $("hand-help").textContent = player.type === "bot" ? "Le carte del bot sono nascoste durante il suo turno." : "Clicca un Catalizzatore per incanalarlo o una Distorsione per lanciarla.";
-  if (player.type === "human" && !player.handRevealed) {
+  if (shouldHidePhysicalHand(player)) {
     $("hand-help").textContent = "Conferma quando il dispositivo e davanti al giocatore corretto.";
-    $("hand").innerHTML = `
+    hand.innerHTML = `
       <section class="hand-privacy">
         <div class="privacy-mark">Aetheria</div>
-        <h3>Turno di ${player.name}</h3>
+        <h3>Turno di ${esc(player.name)}</h3>
         <p>La mano e coperta per evitare che gli altri giocatori vedano le carte.</p>
-        <button type="button" onclick="revealCurrentHand()">Mostra mano</button>
+        <button type="button" data-action="reveal">Mostra mano</button>
       </section>
     `;
     return;
   }
   if (player.type === "bot") {
-    $("hand").innerHTML = Array.from({ length: player.hand.length }, (_, index) => `
+    $("hand-help").textContent = "Le carte del bot sono nascoste durante il suo turno.";
+    hand.innerHTML = Array.from({ length: player.hand.length }, (_, index) => `
       <article class="hand-card card-back" style="--tilt:${handTilt(index, player.hand.length)}deg">
         <div class="card-title">Echoes</div>
         <div class="card-art"><div class="card-sigil"></div></div>
@@ -841,13 +861,16 @@ function renderHand() {
     `).join("");
     return;
   }
-  $("hand").innerHTML = player.hand.map((card, index) => {
-    const className = card.category === "Catalizzatore" ? cssByElement[card.element] : "distortion";
-    const badge = card.category === "Catalizzatore" ? card.power : "D";
-    const kind = card.category === "Catalizzatore" ? card.element : card.type;
-    const suggested = suggestedMove?.cardUid === card.uid ? "suggested" : "";
+  $("hand-help").textContent = "Clicca un Catalizzatore per incanalarlo o una Distorsione per lanciarla.";
+  hand.innerHTML = player.hand.map((card, index) => {
+    const catalyst = isCatalyst(card);
+    const className = catalyst ? cssByElement[card.element] : "distortion";
+    const badge = catalyst ? card.power : "D";
+    const kind = catalyst ? card.element : card.type;
+    const selected = selectedCardId === card.uid;
+    const suggested = suggestedMove?.cardUid === card.uid;
     return `
-      <article class="hand-card ${className} playable ${selectedCardId === card.uid ? "selected" : ""} ${suggested}" onclick="playHandCard('${card.uid}')" data-card-uid="${card.uid}" style="--tilt:${handTilt(index, player.hand.length)}deg;--spin:${(index * 33) % 360}deg;--turn:${(index * 17) % 80}deg">
+      <article class="hand-card ${className} playable ${selected ? "selected" : ""} ${suggested ? "suggested" : ""}" role="button" tabindex="0" aria-label="${esc(card.name)}" data-card-uid="${card.uid}" style="--tilt:${handTilt(index, player.hand.length)}deg;--spin:${(index * 33) % 360}deg;--turn:${(index * 17) % 80}deg">
         <div class="card-head">
           <div>
             <div class="card-title">${card.name}</div>
@@ -866,12 +889,12 @@ function renderHand() {
 
 function cardImagePath(card) {
   const id = card.id.toLowerCase();
-  if (card.category === "Distorsione") return `assets/cards/distortions/${id}.webp`;
+  if (isDistortion(card)) return `assets/cards/distortions/${id}.webp`;
   return `assets/cards/catalysts/${card.element.toLowerCase()}/${id}.webp`;
 }
 
 function cardTemplatePath(card) {
-  if (card.category === "Distorsione") return "assets/cards/templates/distortion.svg";
+  if (isDistortion(card)) return "assets/cards/templates/distortion.svg";
   return `assets/cards/templates/catalyst-${card.element.toLowerCase()}.svg`;
 }
 
@@ -883,12 +906,6 @@ function nodeTemplatePath() {
   return "assets/cards/templates/node.svg";
 }
 
-function revealCurrentHand() {
-  if (!state || currentPlayer().type !== "human") return;
-  currentPlayer().handRevealed = true;
-  render();
-}
-
 function handTilt(index, total) {
   if (total <= 1) return 0;
   const center = (total - 1) / 2;
@@ -897,9 +914,8 @@ function handTilt(index, total) {
 
 function renderAdvisor() {
   const advisor = $("advisor");
-  if (!advisor) return;
   $("draw-button").classList.toggle("suggested", suggestedMove?.type === "draw");
-  if (!state || state.winner) {
+  if (isOver()) {
     advisor.innerHTML = `<div class="advisor-card"><strong>Partita conclusa</strong> Avvia una nuova partita per ricevere nuovi consigli.</div>`;
     return;
   }
@@ -909,7 +925,7 @@ function renderAdvisor() {
     return;
   }
   if (!player.handRevealed) {
-    advisor.innerHTML = `<div class="advisor-card"><strong>Mano coperta</strong> Premi Mostra mano quando il dispositivo e davanti a ${player.name}. I consigli appariranno dopo la conferma.</div>`;
+    advisor.innerHTML = `<div class="advisor-card"><strong>Mano coperta</strong> Premi Mostra mano quando il dispositivo e davanti a ${esc(player.name)}. I consigli appariranno dopo la conferma.</div>`;
     return;
   }
   const moves = suggestMoves(player).slice(0, 3);
@@ -917,26 +933,28 @@ function renderAdvisor() {
     <div class="advisor-card">
       <strong>${index + 1}. ${move.title}</strong>
       ${move.reason}<br>
-      <button type="button" onclick="previewSuggestion('${move.id}')">${move.where}</button>
+      <button type="button" data-suggest="${move.id}">${move.where}</button>
     </div>
   `).join("");
 }
 
+// ---------- consiglio mosse ----------
 function suggestMoves(player) {
   const moves = [];
-  const openNodes = state.nodes.filter((node) => node.capturedBy === null);
-  const catalysts = player.hand.filter((card) => card.category === "Catalizzatore");
-  const distortions = player.hand.filter((card) => card.category === "Distorsione" && isDistortionLikelyPlayable(player, card));
-  const bestChannel = bestCatalystPlay(player, catalysts, openNodes);
-  const immediate = bestImmediateNodeCompletion(player, catalysts, openNodes);
+  const open = listOpenNodes();
+  const catalysts = player.hand.filter(isCatalyst);
+  const immediate = bestImmediateNodeCompletion(player, catalysts, open);
   if (immediate) {
-    moves.push(makeMove("finish", "Chiudi un Nodo", `Gioca ${immediate.card.name} su ${immediate.node.name}: completa i requisiti e prova a vincere la maggioranza.`, immediate.card, immediate.node, 100));
+    moves.push(channelMove("finish", "Chiudi un Nodo", `Gioca ${immediate.card.name} su ${immediate.node.name}: completa i requisiti e prova a vincere la maggioranza.`, immediate.card, immediate.node, 100));
   }
+  const bestChannel = bestCatalystPlay(player, catalysts, open);
   if (bestChannel) {
-    moves.push(makeMove("channel", "Costruisci il Nodo migliore", `Gioca ${bestChannel.card.name} su ${bestChannel.node.name}: e la combinazione piu utile per i requisiti attuali.`, bestChannel.card, bestChannel.node, 70));
+    moves.push(channelMove("channel", "Costruisci il Nodo migliore", `Gioca ${bestChannel.card.name} su ${bestChannel.node.name}: e la combinazione piu utile per i requisiti attuali.`, bestChannel.card, bestChannel.node, 70));
   }
-  const bestDistortion = distortions.sort((a, b) => distortionPriority(b) - distortionPriority(a))[0];
-  if (bestDistortion && !player.cannotDistortThisTurn) {
+  const bestDistortion = player.hand
+    .filter((card) => isDistortion(card) && canPlayDistortion(player, card))
+    .sort((a, b) => distortionPriority(b.id) - distortionPriority(a.id))[0];
+  if (bestDistortion) {
     moves.push({
       id: `distort:${bestDistortion.uid}`,
       type: "card",
@@ -958,7 +976,7 @@ function suggestMoves(player) {
   return uniqueMoves(moves).sort((a, b) => b.score - a.score);
 }
 
-function makeMove(prefix, title, reason, card, node, score) {
+function channelMove(prefix, title, reason, card, node, score) {
   return {
     id: `${prefix}:${card.uid}:${node.id}`,
     type: "channel",
@@ -981,56 +999,82 @@ function uniqueMoves(moves) {
   });
 }
 
-function isDistortionLikelyPlayable(player, card) {
-  const openNodes = state.nodes.filter((node) => node.capturedBy === null);
-  const allContribs = openNodes.flatMap((node) => node.contributions.map((entry) => ({ node, entry })));
-  const own = allContribs.filter(({ entry }) => entry.owner === player.id);
-  const enemy = allContribs.filter(({ entry }) => entry.owner !== player.id && !isProtected(entry));
-  if (card.id === "D01" || card.id === "D06" || card.id === "D12") return true;
-  if (card.id === "D02") return enemy.length > 0;
-  if (card.id === "D03") return own.some(({ entry }) => currentValue(entry) <= 2 && !isProtected(entry)) && openNodes.length > 1;
-  if (card.id === "D04" || card.id === "D08") return own.length > 0;
-  if (card.id === "D05") return Boolean(findSwapPair(allContribs));
-  if (card.id === "D07") return openNodes.some((node) => Object.values(groupByOwner(node.contributions)).some((entries) => entries.length >= 2));
-  if (card.id === "D09") return openNodes.some((node) => completionRatio(node) > .45);
-  if (card.id === "D10") return player.hand.some((item) => item.category === "Catalizzatore" && item.power === 1);
-  if (card.id === "D11") return state.discard.some((item) => item.category === "Catalizzatore");
-  return false;
-}
-
-function distortionPriority(card) {
-  return { D10: 9, D02: 8, D01: 7, D06: 6, D09: 5, D04: 4, D08: 4, D03: 3, D11: 3, D07: 2, D05: 2, D12: 1 }[card.id] || 0;
-}
-
 function previewSuggestion(moveId) {
   const move = suggestMoves(currentPlayer()).find((item) => item.id === moveId);
   if (!move) return;
+  clearSelection();
   suggestedMove = move;
-  selectedCardId = null;
-  waitingForNode = null;
   if (move.type === "channel") {
     selectedCardId = move.cardUid;
     waitingForNode = { mode: "channel", cardUid: move.cardUid };
-    manualHint = move.where;
-  }
-  if (move.type === "card") {
+  } else if (move.type === "card") {
     selectedCardId = move.cardUid;
-    manualHint = move.where;
   }
-  if (move.type === "draw") {
-    manualHint = move.where;
-  }
+  manualHint = move.where;
   render();
   window.setTimeout(() => {
     const target = move.cardUid
       ? document.querySelector(`[data-card-uid="${move.cardUid}"]`)
-      : document.getElementById("draw-button");
+      : $("draw-button");
     target?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
   }, 40);
 }
 
 function renderLog() {
-  $("log").innerHTML = state.log.map((entry) => `<li>${entry}</li>`).join("");
+  $("log").innerHTML = state.log.map((entry) => `<li>${esc(entry)}</li>`).join("");
 }
 
-window.addEventListener("DOMContentLoaded", initSetup);
+// ---------- avvio e gestione eventi ----------
+function bindEvents() {
+  $("player-count").addEventListener("change", renderPlayerConfigs);
+  $("player-configs").addEventListener("change", (event) => {
+    if (event.target.name?.startsWith("type-")) syncPlayerConfigVisibility();
+  });
+  $("setup-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    startGame(readSetup());
+  });
+  $("demo-button").addEventListener("click", startGuidedDemo);
+  $("new-game-button").addEventListener("click", () => location.reload());
+  $("rules-button").addEventListener("click", () => $("rules-dialog").showModal());
+  $("draw-button").addEventListener("click", humanDraw);
+  $("end-turn-button").addEventListener("click", endTurn);
+  coverButton.addEventListener("click", coverCurrentHand);
+  // Delegazione: il contenuto di #nodes, #hand e #advisor viene ricreato a ogni render.
+  $("nodes").addEventListener("click", (event) => {
+    const node = event.target.closest("[data-node-id]");
+    if (node) clickNode(node.dataset.nodeId);
+  });
+  $("hand").addEventListener("click", (event) => {
+    if (event.target.closest("[data-action='reveal']")) return revealCurrentHand();
+    const card = event.target.closest("[data-card-uid]");
+    if (card) playHandCard(card.dataset.cardUid);
+  });
+  $("advisor").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-suggest]");
+    if (button) previewSuggestion(button.dataset.suggest);
+  });
+  // Tastiera: Invio/Spazio attivano le carte e i Nodi selezionabili.
+  document.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("[role='button'][data-card-uid], [role='button'][data-node-id]")) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
+}
+
+function initGame() {
+  coverButton = document.createElement("button");
+  coverButton.type = "button";
+  coverButton.textContent = "Copri mano";
+  coverButton.hidden = true;
+  document.querySelector(".hand-actions").prepend(coverButton);
+  bindEvents();
+  renderPlayerConfigs();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initGame);
+} else {
+  initGame();
+}

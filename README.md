@@ -17,6 +17,24 @@ Progetto per l'esame di Generative Artificial Intelligence: un gioco di carte or
 - `web-game/assets/cards/`: immagini delle carte divise per tipo, con template fallback.
 - `web-game/src/rules/`: file JS separati per regole, scoring, Distorsioni e bot.
 
+## Avviare la versione web
+
+La versione browser usa moduli ES, quindi va servita via HTTP (aprire `index.html` dal disco non basta):
+
+```bash
+cd web-game
+python3 -m http.server 8000
+```
+
+Poi apri `http://localhost:8000/`.
+
+Dove sta la logica:
+
+- `web-game/src/rules/`: valori di regola (punteggi, mano, vittoria, bot). Fonte unica per i numeri di bilanciamento.
+- `web-game/src/game.js`: esecuzione del turno, Distorsioni, stabilizzazione, bot e rendering.
+- `web-game/src/data.js`: contenuto delle carte.
+- `web-game/src/architecture.md`: mappa dei moduli e limiti noti.
+
 ## Sintesi
 
 In Echoes of Aetheria, 2-4 giocatori competono per stabilizzare antichi Nodi eterici usando Catalizzatori elementali e Distorsioni tattiche. La partita dura circa 15-20 minuti e premia pianificazione, lettura degli avversari e gestione delle risorse.

@@ -1,10 +1,10 @@
 # Rules Modules
 
-This folder is the place to edit game logic.
+This folder is the single source of truth for game balance and rule values. `src/game.js` imports from here; do not duplicate these values in the runtime.
 
-- `scoring-rules.js`: Node totals, completion checks, majority scoring and victory thresholds.
-- `turn-rules.js`: action count, draw rules, hand limit and turn privacy.
-- `distortion-rules.js`: Distortion card rule IDs and targeting notes.
-- `bot-rules.js`: bot difficulty behavior and heuristic weights.
+- `scoring-rules.js`: Node totals, completion checks, majority scoring, universal-node rule.
+- `turn-rules.js`: actions per turn, starting and maximum hand size, first-draw block, victory targets, physical-player hand privacy.
+- `distortion-rules.js`: Distortion targeting notes and the priority the advisor and bots use to rank Distortions.
+- `bot-rules.js`: bot difficulty settings and the catalyst scoring heuristic.
 
-The current game runtime in `../game.js` still owns execution, but these files isolate the values and rule surfaces that are most likely to need balancing.
+Rule behaviour that is not a value (for example how a Distortion resolves) lives in `../game.js`, next to the predicates that decide whether it can be played. The same predicate is used to execute a card, to suggest it and to let bots pick it, so these cannot disagree.
