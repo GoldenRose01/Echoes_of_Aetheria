@@ -284,6 +284,7 @@ function coverCurrentHand() {
 
 // ---------- incanalamento ----------
 function channelCard(player, card, node, free = false) {
+  retargetSoffio(player);
   let value = card.power;
   if (node.tempBoostNext > 0) {
     value += node.tempBoostNext;
@@ -338,6 +339,136 @@ function applyCatalystSideEffect(player, card, node) {
     log("Un avversario pesca per l'effetto del Ciclone Imbrigliato.");
   }
   if (card.id === "C28") player.skipDrawThisTurn = true;
+
+  // Effetti di Catalizzatore che lavorano sul Nodo o sulle carte del giocatore.
+  const self = node.contributions.find((entry) => entry.uid === card.uid);
+  if (card.id === "C04") transferOwnFire(player, node, self);
+  if (card.id === "C08") recoverOwnValueOne(player, node);
+  if (card.id === "C12") copyElementFromValueOne(node, self);
+  if (card.id === "C15") player.retargetUid = card.uid;
+  if (card.id === "C18") swapWithOwnValueOne(player, node, self);
+  if (card.id === "C20") orderTopTwo(player);
+  if (card.id === "C26") protectOwnOnNode(player, node, self);
+  if (card.id === "C27") reduceOpponentOnNode(player, node);
+}
+
+// C04 Lama Termica: sposta 1 potenza Fuoco da una tua carta su un altro Nodo a questa.
+function transferOwnFire(player, node, self) {
+  const source = ownContributions(player)
+    .filter(({ node: other, entry }) => other.id !== node.id && entry.effectiveElement === "Fuoco" && valueOf(entry) > 0 && !isProtected(entry, player.id))
+    .sort((a, b) => valueOf(b.entry) - valueOf(a.entry))[0];
+  if (!source || !self) return;
+  source.entry.mod -= 1;
+  self.mod += 1;
+  log(`${player.name} sposta 1 potenza Fuoco da ${source.node.name} a ${node.name}.`);
+}
+
+// C08 Goccia Memoria: riprende in mano una tua carta di valore 1 da un altro Nodo.
+function recoverOwnValueOne(player, node) {
+  const target = ownContributions(player)
+    .find(({ node: other, entry }) => other.id !== node.id && valueOf(entry) === 1 && !isProtected(entry, player.id));
+  if (!target) return;
+  target.node.contributions = target.node.contributions.filter((entry) => entry.uid !== target.entry.uid);
+  player.hand.push(baseCard(target.entry));
+  log(`${player.name} riprende ${target.entry.name} da ${target.node.name}.`);
+}
+
+// C12 Specchio Fluente: copia l'elemento di una carta di valore 1 sullo stesso Nodo, scegliendo quello piu utile.
+function copyElementFromValueOne(node, self) {
+  if (!self) return;
+  const candidates = node.contributions.filter((entry) => entry.uid !== self.uid && valueOf(entry) === 1);
+  if (candidates.length === 0) return;
+  const totals = totalsOf(node);
+  const need = (element) => (node.universal
+    ? (totals[element] < 2 ? 1 : 0)
+    : Math.max(0, (node.requirements[element] || 0) - totals[element]));
+  const element = candidates
+    .map((entry) => entry.effectiveElement)
+    .sort((a, b) => need(b) - need(a) || totals[a] - totals[b])[0];
+  self.effectiveElement = element;
+  log(`${node.name}: ${self.name} copia l'elemento ${element}.`);
+}
+
+// C18 Spirale di Quarzo: scambia questa carta con una tua carta di valore 1 su un altro Nodo, se il cambio migliora la posizione.
+function swapWithOwnValueOne(player, node, self) {
+  if (!self) return;
+  const mine = { ...baseCard(self), element: self.effectiveElement };
+  let best = null;
+  let bestGain = 0;
+  listOpenNodes().filter((other) => other.id !== node.id).forEach((other) => {
+    other.contributions.forEach((target) => {
+      if (target.owner !== player.id || valueOf(target) !== 1 || isProtected(target, player.id)) return;
+      const theirs = { ...baseCard(target), element: target.effectiveElement };
+      const gain = scoreChannel(player, mine, other) - scoreChannel(player, theirs, node);
+      if (gain > bestGain) {
+        bestGain = gain;
+        best = { other, target };
+      }
+    });
+  });
+  if (!best) return;
+  node.contributions = node.contributions.filter((entry) => entry.uid !== self.uid);
+  best.other.contributions = best.other.contributions.filter((entry) => entry.uid !== best.target.uid);
+  best.other.contributions.push(self);
+  node.contributions.push(best.target);
+  log(`${player.name} scambia ${self.name} con ${best.target.name} tra ${node.name} e ${best.other.name}.`);
+  checkNodeStabilization(best.other);
+}
+
+// C20 Oracolo del Cielo: guarda le prime 2 carte e le rimette; la piu utile sopra. Il contenuto non viene scritto nel registro.
+function orderTopTwo(player) {
+  if (state.deck.length < 2) return;
+  const top = state.deck.slice(-2);
+  const rank = (card) => (isCatalyst(card) ? card.power : 0);
+  const ordered = [...top].sort((a, b) => rank(a) - rank(b));
+  state.deck.splice(state.deck.length - 2, 2, ...ordered);
+  log(`${player.name} guarda le prime 2 carte del mazzo e le riordina.`);
+}
+
+// C26 Geode Senziente: protegge un'altra tua carta su questo Nodo fino al tuo prossimo turno.
+function protectOwnOnNode(player, node, self) {
+  const target = node.contributions
+    .filter((entry) => entry.owner === player.id && entry !== self && entry.protectedUntil <= state.turnNumber)
+    .sort((a, b) => valueOf(b) - valueOf(a))[0];
+  if (!target) return;
+  target.protectedUntil = state.turnNumber + state.players.length;
+  log(`${target.name} viene protetta fino al tuo prossimo turno.`);
+}
+
+// C27 Martello Tellurico: riduce di 1 la carta avversaria piu forte su questo Nodo.
+function reduceOpponentOnNode(player, node) {
+  const target = node.contributions
+    .filter((entry) => entry.owner !== player.id && valueOf(entry) > 0 && !isProtected(entry, player.id))
+    .sort((a, b) => valueOf(b) - valueOf(a))[0];
+  if (!target) return;
+  target.mod -= 1;
+  log(`${target.name} viene ridotta di 1 su ${node.name}.`);
+}
+
+// C15 Soffio Alto: alla prossima azione di incanalamento del turno, la carta Soffio puo cambiare Nodo se il cambio e` chiaramente migliore.
+function retargetSoffio(player) {
+  const uid = player.retargetUid;
+  player.retargetUid = null;
+  if (!uid) return;
+  const home = listOpenNodes().find((node) => node.contributions.some((entry) => entry.uid === uid && entry.owner === player.id));
+  if (!home) return;
+  const entry = home.contributions.find((item) => item.uid === uid);
+  if (isProtected(entry, player.id)) return;
+  const card = { ...baseCard(entry), element: entry.effectiveElement };
+  let best = null;
+  let bestScore = scoreChannel(player, card, home) + 2;
+  listOpenNodes().filter((node) => node.id !== home.id).forEach((node) => {
+    const score = scoreChannel(player, card, node);
+    if (score > bestScore) {
+      bestScore = score;
+      best = node;
+    }
+  });
+  if (!best) return;
+  home.contributions = home.contributions.filter((item) => item.uid !== uid);
+  best.contributions.push(entry);
+  log(`${entry.name} viene spostata da Soffio Alto su ${best.name}.`);
+  checkNodeStabilization(best);
 }
 
 // ---------- regole delle Distorsioni ----------
@@ -576,6 +707,7 @@ function endTurn() {
     log(`${player.name} scarta ${discarded.name} per il limite mano.`);
   }
   expireTurnEffects();
+  player.retargetUid = null;
   state.current = (state.current + 1) % state.players.length;
   state.turnNumber += 1;
   state.actionsLeft = TURN_RULES.actionsPerTurn;

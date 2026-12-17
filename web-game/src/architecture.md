@@ -13,7 +13,8 @@ The game is plain browser JavaScript made of ES modules. No build step and no de
 
 ## Known gaps
 
-- Catalysts with a text effect that the runtime does not enforce yet: C04, C08, C12, C15, C18, C20, C26, C27. Their text is shown on the card, but playing them has no extra effect.
+- Catalyst effects are applied automatically, without a choice for the human player: C04 moves 1 Fire power from another of your Nodes, C08 takes back a value-1 card of yours, C12 copies the element of a value-1 card on the same Node, C18 swaps with a value-1 card of yours when it improves the position, C26 protects another of your cards on the Node, C27 reduces the strongest opponent card on the Node, C20 reorders the top two cards with the strongest Catalyst on top.
+- C15 Soffio Alto is an interpretation: the next channel action of the same turn may move the Soffio card to another Node when that is clearly better (score gain of at least 2). The card text does not say this exactly.
 - Human players do not pick targets yet. Distortions with a choice (for example D01, D02, D07) use the runtime's default target.
 
 ## Next extraction targets
