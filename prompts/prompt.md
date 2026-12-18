@@ -79,6 +79,7 @@ Scrivi il regolamento completo di [TITOLO], in italiano, per 2-4 giocatori. Usa 
 - Distorsioni: si applicano una volta, poi si scartano. Se non c'è un bersaglio valido, la carta non si può giocare. Se un effetto è parzialmente applicabile, si applica la parte possibile.
 - Mazzo esaurito: gli scarti si rimescolano nel mazzo. Le carte ancora sui Nodi restano dove sono.
 - Vittoria: 3 Nodi in 2 giocatori, 2 Nodi in 3-4 giocatori. Se più giocatori raggiungono la condizione nello stesso momento, vince chi ha più potenza sui Nodi ottenuti; se resta parità, la vittoria è condivisa.
+- Se tutti i Nodi sono stabilizzati senza che nessuno raggiunga la soglia, vince chi ha più Nodi (parità: vittoria condivisa). Se un giocatore non ha azioni legali, passa il turno.
 - Variante rapida: a 2 giocatori si gioca fino a 2 Nodi.
 
 Per ogni regola, aggiungi un esempio numerico breve. Numera le sezioni: 1 Componenti, 2 Setup, 3 Turno, 4 Incanalare, 5 Stabilizzazione, 6 Assegnazione, 7 Distorsioni, 8 Fine mazzo, 9 Vittoria, 10 Variante.
@@ -86,7 +87,7 @@ Per ogni regola, aggiungi un esempio numerico breve. Numera le sezioni: 1 Compon
 Alla fine elenca eventuali punti che possono essere letti in due modi, e proponi la lettura più semplice.
 ```
 
-Nota di coerenza: il regolamento del progetto è in `docs/rulebook_it.md`. Se ricrei il gioco da zero, il regolamento generato deve confermare questi parametri, non reinventarli.
+Nota di coerenza: il regolamento generato deve confermare questi parametri, non reinventarli. Il file di destinazione è `docs/rulebook_it.md`.
 
 ## 4. Fase 3 - Database delle carte
 
@@ -113,7 +114,7 @@ Alla fine segnala ogni carta che usa un effetto non presente nel regolamento.
 
 Nota: la tabella completa del progetto è nell'appendice A. Dopo aver generato il database con questo prompt, confrontalo con la tabella: nomi, potenze e distribuzione devono coincidere. Gli effetti possono differire, ma allora va aggiornato anche il regolamento.
 
-Nota sull'implementazione web: alcuni effetti dei Catalizzatori sono applicati in automatico, senza scelta per il giocatore fisico. La scelta è descritta in `web-game/src/architecture.md`. È un compromesso documentato, non un errore.
+Nota sull'implementazione web: alcuni effetti dei Catalizzatori sono applicati in automatico, senza scelta per il giocatore fisico. Il compromesso va scritto nella sezione "Lacune note" del regolamento. Non è un errore.
 
 ## 5. Fase 4 - Playtest e bilanciamento
 
@@ -204,7 +205,7 @@ Struttura dall'alto in basso:
 Il layout deve gestire testi lunghi senza sforare: riduci il corpo del testo fino a un minimo, poi tronca con avviso. Usa colori dell'elemento come accento, sfondo scuro, bordo netto. Niente animazioni.
 ```
 
-Riferimento del progetto: `prototype/cards_print.html` e `prototype/deck_full.html`. Il PDF del mazzo è in `output/`.
+Riferimento: se nel progetto esistono file di stampa di prova (per esempio `prototype/`), usali come riferimento visivo. Non sono richiesti per ricreare il gioco.
 
 ## 8. Fase 7 - Versione web (facoltativa, ma presente nel progetto)
 
@@ -223,6 +224,16 @@ Schermate: setup (numero di giocatori, tipo e difficoltà), partita (Nodi, mano,
 
 Dimmi quali file crei e perché, e aggiungi un test che simuli partite di soli bot e verifichi che il numero di carte resti invariato.
 ```
+
+Dati da usare: le 45 carte sono nell'appendice A (ID, nome, categoria, elemento, potenza, effetto). Ogni Catalizzatore ha un campo `effect` che il motore interpreta; il testo dell'effetto è quello dell'appendice. Le costanti (mano iniziale 4, limite 7, 2 azioni, vittoria 3/2, passo bot 650 ms) stanno in `rules/constants.js`.
+
+Decisioni di interpretazione da fissare nel codice (il regolamento non le dice):
+- C04 Lama Termica: "tua potenza Fuoco" = un tuo Catalizzatore Fuoco di valore 1 su un altro Nodo aperto.
+- C15 Soffio Alto: nel web il Nodo si sceglie sempre al momento dell'incanalamento, quindi l'effetto non cambia nulla. Va dichiarato come lacuna.
+- C17 Runa del Maestrale: il +1 vale solo per la maggioranza, non per la potenza di gioco.
+- C10 e C24: il +1 dura fino alla fine del turno in cui la carta è giocata.
+- D01: il +1 resta sulla carta fino alla stabilizzazione.
+- Distorsioni e scarti dalla mano: il web sceglie il bersaglio con una regola semplice, senza chiedere al giocatore. Va scritto nel regolamento come lacuna nota.
 
 Nota: la versione web richiede un server HTTP, perché usa moduli ES. Va scritto nel README.
 
@@ -247,7 +258,7 @@ Scrivi un report tecnico breve, in italiano, sul processo con cui ho generato [T
 Usa i dati che ti fornisco e non inventare strumenti o date che non ho usato.
 ```
 
-Il registro dei prompt usati è in `docs/prompt_log.md`. Aggiorna anche quello quando ricrei il progetto.
+Il registro dei prompt usati va in `docs/prompt_log.md`: crealo se manca, e aggiornalo ogni volta che ricrei il progetto.
 
 ## 10. Checklist finale di coerenza
 
@@ -275,7 +286,7 @@ Poi verifica a mano:
 
 ## Appendice A - Database di riferimento (45 carte)
 
-Tabella generata da web-game/src/data.js, la stessa fonte di data/cards.csv. Serve per confrontare l'output dei prompt.
+Tabella di riferimento: il CSV della fase 3 deve coincidere con questa tabella per ID, nome, categoria, elemento, potenza. Il testo di alcuni Nodi può differire nel formato ("Richiede Fuoco 4 e Terra 2" o "Fuoco 4, Terra 2"), ma non nei valori.
 
 | ID | Nome | Categoria | Elemento / tipo | Potenza | Requisito o effetto |
 |---|---|---|---|---|---|
@@ -333,3 +344,4 @@ Tabella generata da web-game/src/data.js, la stessa fonte di data/cards.csv. Ser
 - Iterazione 3: uniformata la terminologia tra Nodo, Catalizzatore e Distorsione.
 - Iterazione 4: prototipo stampabile per verificare leggibilita e struttura della carta.
 - Iterazione 5 (versione web): regole spostate in moduli separati, bot a passi, focus da tastiera, effetti dei Catalizzatori completati (C04, C08, C12, C15, C18, C20, C26, C27).
+- Iterazione 6 (ricostruzione da zero, branch `0-to-finish`): verificato che l'appendice A coincide con il CSV per nomi, categorie e potenze, con distribuzione 1, 1, 1, 2, 2, 2, 3 per elemento. Aggiunta la regola di vittoria per Nodi finiti senza vincitore e le decisioni di interpretazione della sezione 8. Test: 90 partite di soli bot con 45 carte costanti, e 12 scenari sugli effetti dei Catalizzatori.

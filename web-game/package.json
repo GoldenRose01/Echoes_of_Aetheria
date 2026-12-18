@@ -1,0 +1,12 @@
+{
+  "name": "echoes-of-aetheria-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Versione web giocabile di Echoes of Aetheria. JavaScript puro, nessuna dipendenza.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/simulate.mjs && node tests/effects.mjs",
+    "start": "python3 -m http.server 8000",
+    "test:effects": "node tests/effects.mjs"
+  }
+}

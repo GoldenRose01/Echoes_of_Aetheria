@@ -1,0 +1,46 @@
+ID Carta,Nome Carta,Categoria,Elemento/Tipo,Valore Potenza,Requisiti/Effetto speciale,Flavour Text
+N01,Nodo del Fuoco Ancestrale,Nodo,Fuoco/Terra,,Richiede Fuoco 4 e Terra 2,La montagna ricorda ogni scintilla.
+N02,Nodo delle Maree Sospese,Nodo,Acqua/Vento,,Richiede Acqua 4 e Vento 2,Un oceano immobile attende il primo respiro.
+N03,Nodo del Bosco Magnetico,Nodo,Terra/Vento,,Richiede Terra 3 e Vento 3,Il bosco sente il vento prima che arrivi.
+N04,Nodo della Forgia Nebulare,Nodo,Fuoco/Acqua,,Richiede Fuoco 3 e Acqua 3,Fuoco e acqua hanno imparato a parlarsi.
+N05,Nodo del Prisma Eterico,Nodo,Universale,,Richiede almeno 2 potenza in tre elementi diversi,Ogni colore vi passa e resta uno.
+C01,Scintilla Risonante,Catalizzatore,Fuoco,1,Dopo averla incanalata puoi guardare la prima carta del mazzo.,"Piccola, ma ricorda la strada di casa."
+C02,Braci Guidate,Catalizzatore,Fuoco,1,Se giochi questa carta su un Nodo con almeno 1 Terra pesca 1 carta poi scarta 1 carta.,"Guidate dalla brace, non dal vento."
+C03,Fiamma di Rame,Catalizzatore,Fuoco,1,Nessun effetto.,"Un anello di rame, caldo al tatto."
+C04,Lama Termica,Catalizzatore,Fuoco,2,Puoi spostare 1 tua potenza Fuoco da un altro Nodo a questo.,Taglia l'aria e porta con sé la fiamma.
+C05,Sigillo Vulcanico,Catalizzatore,Fuoco,2,Se questo Nodo viene stabilizzato in questo turno questa carta vale +1 per la maggioranza.,Il sigillo si chiude con un ultimo calore.
+C06,Corona Incandescente,Catalizzatore,Fuoco,2,Nessun effetto.,Una corona che non si spegne mai.
+C07,Cuore di Magma,Catalizzatore,Fuoco,3,Dopo averla incanalata scarta 1 carta dalla mano.,Dentro il magma batte un cuore antico.
+C08,Goccia Memoria,Catalizzatore,Acqua,1,Dopo averla incanalata puoi riprendere in mano 1 tua carta valore 1 da un Nodo diverso.,"Ricorda una goccia, e la riporta indietro."
+C09,Velo di Rugiada,Catalizzatore,Acqua,1,Nessun effetto.,Un velo leggero sopra la superficie.
+C10,Anello di Marea,Catalizzatore,Acqua,1,Se il Nodo contiene Vento questa carta vale +1 fino alla fine del turno.,Segue la marea e cambia con il vento.
+C11,Canale Cristallino,Catalizzatore,Acqua,2,Pesca 1 carta se hai meno carte in mano di ogni avversario.,Chiara come acqua che scorre in silenzio.
+C12,Specchio Fluente,Catalizzatore,Acqua,2,Puoi copiare l'elemento di un Catalizzatore valore 1 sullo stesso Nodo fino alla stabilizzazione.,"Riflette ciò che trova, senza domandare."
+C13,Pozza Lunare,Catalizzatore,Acqua,2,Nessun effetto.,Riflesso bianco su un lago di luna.
+C14,Leviatano in Ampolla,Catalizzatore,Acqua,3,Dopo averla incanalata non puoi lanciare Distorsioni in questo turno.,Sotto l'ampolla dorme un mare di ombre.
+C15,Soffio Alto,Catalizzatore,Vento,1,Dopo averla incanalata puoi cambiare bersaglio a una tua prossima azione di incanalamento in questo turno.,"Un respiro alto, e il cielo cambia strada."
+C16,Piuma Eolica,Catalizzatore,Vento,1,Nessun effetto.,"Vola piano, non lascia traccia."
+C17,Runa del Maestrale,Catalizzatore,Vento,1,Se giochi una seconda carta su questo Nodo nello stesso turno essa vale +1 per la maggioranza.,Il maestrale spinge sempre due volte.
+C18,Spirale di Quarzo,Catalizzatore,Vento,2,Puoi scambiare questa carta con un tuo Catalizzatore valore 1 su un altro Nodo.,Una spirale di quarzo gira nell'aria.
+C19,Ali di Ottone,Catalizzatore,Vento,2,Nessun effetto.,Ali di ottone che non si stancano mai.
+C20,Oracolo del Cielo,Catalizzatore,Vento,2,Guarda le prime 2 carte del mazzo e rimettile in qualsiasi ordine.,Legge il cielo prima di chiunque altro.
+C21,Ciclone Imbrigliato,Catalizzatore,Vento,3,Dopo averla incanalata un avversario pesca 1 carta.,"Tenuto a bada, ma sempre pronto a tornare."
+C22,Seme Litico,Catalizzatore,Terra,1,Nessun effetto.,Un seme di pietra che aspetta la pioggia.
+C23,Radice di Ferro,Catalizzatore,Terra,1,Questa carta non può essere spostata da Distorsioni avversarie.,"Affonda profonda, e nessuno la sposta."
+C24,Argilla Viva,Catalizzatore,Terra,1,Se il Nodo contiene Acqua questa carta vale +1 fino alla fine del turno.,"Argilla umida, che sa di palude."
+C25,Colonna Basaltica,Catalizzatore,Terra,2,Nessun effetto.,Alta e dritta come il giorno della costruzione.
+C26,Geode Senziente,Catalizzatore,Terra,2,Quando viene incanalata puoi proteggere 1 altro tuo Catalizzatore su questo Nodo fino al tuo prossimo turno.,Ha un cuore di cristallo nella roccia.
+C27,Martello Tellurico,Catalizzatore,Terra,2,Puoi ridurre di 1 il valore di un Catalizzatore avversario su questo Nodo fino alla stabilizzazione.,"Un colpo sordo, e la pietra si ricorda."
+C28,Titano Dormiente,Catalizzatore,Terra,3,Dopo averla incanalata salta la tua prossima azione di pesca in questo turno.,"Dorme da secoli, e il suo sonno pesa."
+D01,Sovraccarico Eterico,Distorsione,Interferenza,,Scegli un Nodo: il prossimo Catalizzatore incanalato su quel Nodo in questo turno vale +1.,Troppa energia in un punto solo.
+D02,Frattura di Runa,Distorsione,Interferenza,,Riduci di 1 il valore di un Catalizzatore su un Nodo fino alla stabilizzazione.,Una crepa sottile dove la runa cede.
+D03,Rimbalzo Arcano,Distorsione,Movimento,,Sposta un tuo Catalizzatore valore 1 o 2 da un Nodo a un altro Nodo non stabilizzato.,Rimbalza da un punto all'altro senza fermarsi.
+D04,Velo di Stasi,Distorsione,Difesa,,Scegli un tuo Catalizzatore: non può essere spostato o ridotto fino al tuo prossimo turno.,Un silenzio che ferma ogni movimento.
+D05,Scambio di Polarità,Distorsione,Movimento,,Scambia due Catalizzatori dello stesso valore su due Nodi diversi.,Due cariche si scambiano di posto.
+D06,Eco Preveggente,Distorsione,Controllo,,Guarda le prime 3 carte del mazzo; pescane 1 e rimetti le altre in fondo in qualsiasi ordine.,Vede il futuro per un istante breve.
+D07,Scarica di Dispersione,Distorsione,Interferenza,,Scegli un Nodo: ogni giocatore con almeno 2 Catalizzatori su quel Nodo scarta 1 carta a sua scelta da quel Nodo.,Un'onda che disperde ogni cosa vicina.
+D08,Ricalibrazione,Distorsione,Controllo,,Scegli un tuo Catalizzatore: cambia il suo elemento fino alla stabilizzazione mantenendo lo stesso valore.,"La forma cambia, il valore resta."
+D09,Ancoraggio Comune,Distorsione,Difesa,,Fino al tuo prossimo turno nessun giocatore può stabilizzare il Nodo scelto.,Un'ancora che tiene il Nodo fermo.
+D10,Impulso Gemello,Distorsione,Accelerazione,,Dopo questa carta puoi incanalare immediatamente un Catalizzatore valore 1 come azione gratuita.,"Un battito doppio, e la scintilla riparte."
+D11,Archivio Sommerso,Distorsione,Recupero,,"Riprendi in mano 1 Catalizzatore dalla pila degli scarti, poi scarta 1 carta.",Archivi dimenticati che tornano alla luce.
+D12,Disallineamento Gentile,Distorsione,Controllo,,Scegli un avversario: nel suo prossimo turno la prima azione non può essere pescare.,"Un passo storto, e il ritmo si spezza."

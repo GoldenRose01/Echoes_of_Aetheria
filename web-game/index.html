@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Echoes of Aetheria</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Echoes of Aetheria</h1>
+    <nav class="tabs" role="tablist" aria-label="Sezioni">
+      <button type="button" role="tab" id="tab-game" aria-controls="view-game" aria-selected="true" data-focus="tab-game">Partita</button>
+      <button type="button" role="tab" id="tab-rules" aria-controls="view-rules" aria-selected="false" data-focus="tab-rules">Regole</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Impostazioni -->
+    <section id="view-setup" class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">Nuova partita</h2>
+      <label>Giocatori
+        <select id="count">
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="quick"> Variante rapida a 2 giocatori (2 Nodi)</label>
+      <div id="seats" class="seats"></div>
+      <button type="button" id="start" class="primary" data-focus="start">Inizia</button>
+    </section>
+
+    <!-- Partita -->
+    <section id="view-game" hidden>
+      <div id="status" class="status" aria-live="polite" tabindex="-1"></div>
+      <div class="layout">
+        <section id="nodes" class="nodes" aria-label="Nodi"></section>
+        <aside class="side">
+          <div id="actions" class="actions"></div>
+          <div id="advisor" class="advisor"></div>
+          <div id="log" class="log" aria-live="polite" aria-label="Registro"></div>
+        </aside>
+      </div>
+      <section id="hand" class="hand" aria-label="La tua mano"></section>
+      <div id="reveal" class="reveal" hidden></div>
+    </section>
+
+    <!-- Regole e indice carte -->
+    <section id="view-rules" hidden>
+      <h2>Regole in breve</h2>
+      <ul class="rules-short">
+        <li>Ogni turno: 2 azioni, tra pescare 1 carta, incanalare 1 Catalizzatore su un Nodo aperto, lanciare 1 Distorsione.</li>
+        <li>Un Nodo si stabilizza quando raggiunge i requisiti. Vince chi ha più potenza su di esso; in parità, chi ha incanalato per primo.</li>
+        <li>Vittoria: 3 Nodi a 2 giocatori (2 nella variante rapida), 2 Nodi a 3-4 giocatori.</li>
+      </ul>
+      <p><a href="docs/rulebook_it.md">Regolamento completo</a></p>
+      <h2>Indice delle carte</h2>
+      <label>Cerca <input type="search" id="card-search" placeholder="Nome, ID o effetto"></label>
+      <ul id="card-index" class="card-index"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
