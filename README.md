@@ -12,6 +12,7 @@ Questo branch (`0-to-finish`) è la ricostruzione del progetto partendo solo da 
 | `docs/rulebook_it.md` | Regolamento completo in italiano |
 | `data/cards.csv` | Database delle 45 carte (generato da `web-game/src/data.js`) |
 | `web-game/` | Versione web giocabile, JavaScript puro, senza dipendenze |
+| `print/` | Layout di stampa delle 45 carte, 63 x 88 mm |
 
 ## Avviare la versione web
 
@@ -25,6 +26,16 @@ python3 -m http.server 8000
 Poi apri `http://localhost:8000` nel browser.
 
 Le immagini delle carte vanno in `web-game/assets/` (vedi `prompts/prompt.md`, sezione 6). Se un file manca, il gioco mostra una riserva SVG con il colore dell'elemento: il gioco funziona anche senza immagini.
+
+## Stampare le carte
+
+Con lo stesso server (dalla radice del repo):
+
+```bash
+python3 -m http.server 8000
+```
+
+Apri `http://localhost:8000/print/index.html` e stampa con scala 100% e senza margini. Ogni carta occupa una pagina da 63 x 88 mm. La pagina mostra in alto quante carte hanno il testo troncato.
 
 ## Test
 
